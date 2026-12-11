@@ -8,7 +8,7 @@
 Result of [`ill_posedness`](@ref) for one linear system `y = H u + n` (the whitened one when the noise covariance is given).
 
 **Fields**
-- `σ` - `Vector{Float64}`: singular values of `H`, in decreasing order (`min(m, n)` values)
+- `σ` - `Vector{Float64}`: singular values of `H`, in decreasing order (`min(ny, nu)` values)
 - `β` - `Vector{Float64}`: Fourier coefficients of the data `|vᵢᴴ y|`, `vᵢ` being the left singular vectors
 - `βm` - `Vector{Float64}`: coefficients smoothed by a moving geometric mean (window `window`)
 - `noise_level` - `Float64`: noise level `η` of the coefficients, RMS value of `|vᵢᴴ n|` (`1` when the noise covariance is given, estimated otherwise)
@@ -17,8 +17,8 @@ Result of [`ill_posedness`](@ref) for one linear system `y = H u + n` (the white
 - `picard_slope` - `Float64`: slope `b` of the least-squares fit `log β̄ᵢ ≈ a + b log σᵢ` over the `k` first components (`NaN` if `k < 3`); the coefficients decay as `σᵢᵇ`
 - `picard_satisfied` - `Bool`: discrete Picard condition, `b > 1`: above the noise level, the coefficients decay faster than the singular values
 - `condition_number` - `Float64`: `σ₁ / σ_min` (`Inf` for a singular operator)
-- `numerical_rank` - `Int`: number of singular values above `max(m, n) eps σ₁`
-- `nullity` - `Int`: dimension of the null space, `n - numerical_rank`: components of the unknown that do not affect the data at all
+- `numerical_rank` - `Int`: number of singular values above `max(ny, nu) eps σ₁`
+- `nullity` - `Int`: dimension of the null space, `nu - numerical_rank`: components of the unknown that do not affect the data at all
 - `decay_rate` - `Float64`: degree `α` of the polynomial decay `σᵢ ≈ σ₁ i^(-α)` (least-squares fit over the numerical rank)
 - `severity` - `Symbol`: `:mild` (`α ≤ 1`), `:moderate` (`α > 1`) or `:severe` (the singular values decay faster than polynomially: an exponential `σᵢ ≈ σ₁ e^(-μ i)` fits better)
 """
@@ -44,15 +44,15 @@ end
 
 Indicators of the ill-posedness of the linear inverse problem `y = H u + n`, computed from the singular value decomposition `H = Σᵢ σᵢ vᵢ wᵢᴴ` and the Fourier coefficients of the data `βᵢ = |vᵢᴴ y|`, whose least-squares solution reads `u_LS = Σᵢ (vᵢᴴ y / σᵢ) wᵢ`.
 
-**Discrete Picard condition.** Writing `vᵢᴴ y = vᵢᴴ H u + vᵢᴴ n`, the coefficients of the exact data `|vᵢᴴ H u| = σᵢ |wᵢᴴ u|` decay with the singular values, whereas those of the noise stay at the level `η = √E|vᵢᴴ n|²`. A meaningful solution can only be recovered if the exact coefficients decay *faster* than the singular values (discrete Picard condition); the components below the noise level must be filtered out by the regularization. The function returns:
+**Discrete Picard condition.** Writing `vᵢᴴ y = vᵢᴴ H u + vᵢᴴ n`, the coefficients of the exact data `|vᵢᴴ H u| = σᵢ |wᵢᴴ u|` decay with the singular values, whereas those of the noise stay at the level `η = √E[|vᵢᴴ n|²]`. A meaningful solution can only be recovered if the exact coefficients decay *faster* than the singular values (discrete Picard condition); the components below the noise level must be filtered out by the regularization. The function returns:
 
-* the noise level `η`: `1` when the noise covariance `R` is given (the problem is whitened, so that `E|vᵢᴴ n|² = 1` for real and circular complex noise); otherwise it is estimated from the part of the data outside the range of `H` when `m > rank(H)`, `η² = (‖y‖² - Σᵢ βᵢ²) / (m - rank(H))`, or else from the RMS value of the last quarter of the coefficients (assumed dominated by the noise);
+* the noise level `η`: `1` when the noise covariance `R` is given (the problem is whitened, so that `E[|vᵢᴴ n|²] = 1` for real and circular complex noise); otherwise it is estimated from the part of the data outside the range of `H` when `ny > rank(H)`, `η² = (‖y‖² - Σᵢ βᵢ²) / (ny - rank(H))`, or else from the RMS value of the last quarter of the coefficients (assumed dominated by the noise);
 * the Picard index `k`: number of leading components whose coefficients, smoothed by a moving geometric mean over `window` components (`β̄ᵢ`), exceed `τ η`;
 * the Picard slope `b`, from the fit `log β̄ᵢ ≈ a + b log σᵢ` over these `k` components: the coefficients decay as `σᵢᵇ`, and the condition holds for `b > 1`.
 
 **Other indicators.** Condition number `σ₁ / σ_min`, numerical rank, dimension of the null space (unknown components invisible in the data, e.g. underdetermined problems), polynomial decay rate `α` of the singular values (`σᵢ ≈ σ₁ i^(-α)`) and the resulting classification of the problem: mildly (`α ≤ 1`), moderately (`α > 1`) or severely ill-posed (faster, exponential decay).
 
-The problem is analyzed as the solver sees it: whitened by `R` (same values as the keyword `R` of [`solve`](@ref)), one analysis per sample for a block-diagonal space–frequency problem, a single one for a space–time or assembled problem (an assembled sparse operator is converted to a dense matrix: the SVD costs `O(m n min(m, n))`). The indicators do not depend on the regularization.
+The problem is analyzed as the solver sees it: whitened by `R` (same values as the keyword `R` of [`solve`](@ref)), one analysis per sample for a block-diagonal space–frequency problem, a single one for a space–time or assembled problem (an assembled sparse operator is converted to a dense matrix: the SVD costs `O(ny nu min(ny, nu))`). The indicators do not depend on the regularization.
 
 **Inputs**
 - `prob` - `InverseProblem`: problem to analyze
@@ -96,30 +96,30 @@ end
 
 # Indicators of one (whitened) system H u = y
 function analyze_system(H::AbstractMatrix, y::AbstractVector, whitened::Bool, window, τ)
-    m, n = size(H)
+    ny, nu = size(H)
     F = svd(H)
     σ = Vector{Float64}(F.S)
     β = Vector{Float64}(abs.(F.U' * y))
     p = length(σ)
 
-    tol = max(m, n) * eps(Float64) * (p > 0 ? σ[1] : 0.0)
+    tol = max(ny, nu) * eps(Float64) * (p > 0 ? σ[1] : 0.0)
     r = count(>(tol), σ)
     κ = (p > 0 && σ[end] > 0) ? σ[1] / σ[end] : Inf
 
-    η = whitened ? 1.0 : estimate_noise_level(y, β, m, r)
+    η = whitened ? 1.0 : estimate_noise_level(y, β, ny, r)
     βm = moving_geometric_mean(β, window)
     k = something(findlast(>(τ * η), view(βm, 1:r)), 0)
     b = k >= 3 ? fit_slope(log.(σ[1:k]), log.(max.(βm[1:k], floatmin()))) : NaN
 
     α, severity = singular_value_decay(σ, r)
-    return IllPosedness(σ, β, βm, η, !whitened, k, b, b > 1, κ, r, n - r, α, severity)
+    return IllPosedness(σ, β, βm, η, !whitened, k, b, b > 1, κ, r, nu - r, α, severity)
 end
 
 # RMS value of |vᵢᴴ n|: from the residual outside the range of H when available, otherwise from the tail of the coefficients
-function estimate_noise_level(y, β, m, r)
-    if m > r
+function estimate_noise_level(y, β, ny, r)
+    if ny > r
         δ0 = sum(abs2, y) - sum(abs2, view(β, 1:r))
-        δ0 > 0 && return sqrt(δ0 / (m - r))
+        δ0 > 0 && return sqrt(δ0 / (ny - r))
     end
     tail = view(β, (3 * length(β) ÷ 4 + 1):length(β))
     return sqrt(sum(abs2, tail) / length(tail))

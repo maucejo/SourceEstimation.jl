@@ -27,7 +27,7 @@ Most experimental identifications are broadband: the sources are reconstructed o
 
 = Building a space–frequency problem
 
-A space–frequency problem is defined by one FRF matrix per frequency and a response matrix `Y` of size `nm × nf` (one column per frequency). The unknown is then a `nu × nf` matrix: rows are points, columns are frequencies. The FRFs of the steel beam of the previous tutorials are computed by `StructuralVibration.jl` over the whole band, which returns a 3D array `nm × nu × nf`.
+A space–frequency problem is defined by one FRF matrix per frequency and a response matrix `Y` of size `ny × nf` (one column per frequency). The unknown is then a `nu × nf` matrix: rows are points, columns are frequencies. The FRFs of the steel beam of the previous tutorials are computed by `StructuralVibration.jl` over the whole band, which returns a 3D array `ny × nu × nf`.
 
 ```julia
 import StructuralVibration as SV
@@ -55,7 +55,7 @@ Y = agwn(Y0, 25)
 prob = InverseProblem(FRF, Y)
 ```
 
-`InverseProblem` accepts the 3D array as is (or a vector of `nm × nu` matrices). Internally, the operator is stored as a `BlockDiagonalOperator`, whose blocks are solved in parallel.
+`InverseProblem` accepts the 3D array as is (or a vector of `ny × nu` matrices). Internally, the operator is stored as a `BlockDiagonalOperator`, whose blocks are solved in parallel.
 
 = Frequency by frequency
 
@@ -73,7 +73,7 @@ The regularization parameters (and, for the Bayesian formulation, the hyperparam
 
 The mixed norm `Lpq(p, q)` is defined on the matrix unknown $bold(U)$ by
 
-$ R(bold(U)) = norm(bold(U))_(p,q)^q = sum_i (sum_j |U_(i j)|^p)^(q slash p), $
+$ cal(R)(bold(u)) = norm(bold(U))_(p,q)^q = sum_i (sum_j |U_(i j)|^p)^(q slash p), $
 
 where the inner exponent $p$ acts along the frequencies (spectral content) and the outer one $q$ along the space (spatial distribution). `Lpq(2, 0.5)` thus describes sources that are *localized in space* ($q = 0.5$) and *broadband* ($p = 2$).
 

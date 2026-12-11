@@ -25,7 +25,7 @@ First public version of the package. It gathers, behind a single interface `solv
 
 == Regularization
 
-- Regularization terms `Lq` ($0 < q <= 2$) and mixed norms `Lpq`, with an operator `L` on the rows and, for `Lpq`, an operator `Lc` on the columns (frequencies or time steps).
+- Regularization terms `Lq` ($0 < q <= 2$), mixed norms `Lpq` and automatic relevance determination prior `ARD` (Bayesian formulation), with an operator `L` on the rows and, for `Lpq`, an operator `Lc` on the columns (frequencies or time steps).
 - Region-wise regularization `Groups`, with one smoothing operator per group.
 - Finite-difference operators: `fd_weights`, `diff_operator` (1D grids and structured 2D/3D point clouds), `space_sample_operator`, `sample_rows`.
 - Formulations: `Additive` (generalized Tikhonov, multi-parameter), `Multiplicative` (OMR, MPMR with `multiparameter = true`) and `Bayesian` (hierarchical model, each hyperparameter `Estimated()` or fixed).
@@ -34,7 +34,7 @@ First public version of the package. It gathers, behind a single interface `solv
 == Algorithms
 
 - `IR`: iteratively reweighted algorithm of the additive and multiplicative formulations; a single linear solve for quadratic additive problems.
-- `MAP`: optimal Bayesian regularization; `ElementWise`: relevance vector regression.
+- `MAP`: optimal Bayesian regularization; relevance vector regression with the ARD prior, `Bayesian(ARD())`.
 - Linear solvers selected by dispatch: normal equations, Woodbury identity in the underdetermined regime (also on the standard form $H L^(-1)$), sparse Cholesky (CHOLMOD) for assembled problems, multithreaded frequency-by-frequency or block-wise resolution.
 
 == Uncertainty quantification

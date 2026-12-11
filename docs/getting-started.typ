@@ -56,9 +56,9 @@ The whole public API boils down to one verb, `solve`, and four families of types
   align: left,
   table.header([*Role*], [*Types*], [*What it describes*]),
   [Problem], [`InverseProblem`], [the forward operator $bold(H)$ and the data $bold(y)$],
-  [Regularization term], [`Lq`, `Lpq`, `Groups`], [the prior knowledge on the sources (sparse, distributed, smooth, #sym.dots)],
+  [Regularization term], [`Lq`, `Lpq`, `ARD`, `Groups`], [the prior knowledge on the sources (sparse, distributed, smooth, #sym.dots)],
   [Formulation], [`Additive`, `Multiplicative`, `Bayesian`], [how data fidelity and regularization are combined],
-  [Algorithm], [`IR`, `MAP`, `ElementWise`], [how the problem is solved (optional: a default is chosen)],
+  [Algorithm], [`IR`, `MAP`], [how the problem is solved (optional: a default is chosen)],
 )
 
 The regularization parameter of the additive formulation is either fixed or chosen by a rule: `LCurve()`, `GCV()` or `BayesEstimator()`. The multiplicative and Bayesian formulations select it automatically.
@@ -69,9 +69,9 @@ Let us generate a small synthetic problem: 40 noisy measurements of a field of 3
 
 ```julia
 rng = Xoshiro(2026)
-H = randn(rng, 40, 30)                  # forward operator
+H = randn(rng, 40, 30) # forward operator
 u_true = zeros(30)
-u_true[[5, 14, 23]] = [1.0, -0.6, 0.8]  # sparse source field
+u_true[[5, 14, 23]] = [1.0, -0.6, 0.8] # sparse source field
 y = H * u_true .+ 0.15 .* randn(rng, 40)
 
 prob = InverseProblem(H, y)
@@ -148,9 +148,9 @@ Whatever the domain, the *rows* of the unknown are the reconstruction points and
   columns: (auto, auto, auto, 1fr),
   align: left,
   table.header([*`H`*], [*`y`*], [*unknown `u`*], [*use case*]),
-  [matrix `nm × nu`], [vector `nm`], [vector `nu`], [single frequency, generic problem],
-  [vector of `nm × nu` matrices, or `nm × nu × nf` array], [matrix `nm × nf`], [matrix `nu × nf`], [space–frequency],
-  [matrix `nm·nt × nu·nt`], [matrix `nm × nt`], [matrix `nu × nt`], [space–time (convolution)],
+  [matrix `ny × nu`], [vector `ny`], [vector `nu`], [single frequency, generic problem],
+  [vector of `ny × nu` matrices, or `ny × nu × nf` array], [matrix `ny × nf`], [matrix `nu × nf`], [space–frequency],
+  [matrix `ny·nt × nu·nt`], [matrix `ny × nt`], [matrix `nu × nt`], [space–time (convolution)],
   [sparse matrix], [vector or matrix], [as above], [assembled problem],
 )
 

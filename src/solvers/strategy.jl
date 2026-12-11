@@ -21,13 +21,13 @@ struct SmoothedSamples <: SampleCoupling end
 Coupling of the samples induced by a regularization term (dispatch on its type).
 
 **Inputs**
-- `prior` - `RegularizationTerm`: `Lq`, `Lpq` or `Groups`
+- `prior` - `RegularizationTerm`: `Lq`, `Lpq`, `ARD` or `Groups`
 
 **Outputs**
-- `c` - `IndependentSamples()` (`Lq` terms only), `CoupledSamples()` (at least one `Lpq`
+- `c` - `IndependentSamples()` (`Lq` or `ARD` terms only), `CoupledSamples()` (at least one `Lpq`
   term) or `SmoothedSamples()` (at least one `Lpq` term with `Lc`)
 """
-sample_coupling(::Lq) = IndependentSamples()
+sample_coupling(::Union{Lq,ARD}) = IndependentSamples()
 sample_coupling(::Lpq) = CoupledSamples()
 sample_coupling(::SampleSmoothedLpq) = SmoothedSamples()
 sample_coupling(G::Groups) = mapreduce(sample_coupling, strongest, G.terms)
@@ -60,7 +60,7 @@ Solve the inverse problem `prob` with the given regularization `formulation`. Wh
 
 For a space–frequency problem (block-diagonal operator), the resolution strategy depends on the regularization terms (dispatch on [`sample_coupling`](@ref)):
 
-* `Lq` terms only: frequency-by-frequency resolution — each frequency is an independent problem with its own regularization parameter(s), hyperparameters and stopping criterion, solved in parallel;
+* `Lq` or `ARD` terms only: frequency-by-frequency resolution — each frequency is an independent problem with its own regularization parameter(s), hyperparameters and stopping criterion, solved in parallel;
 * at least one `Lpq` term: the mixed norm couples the frequencies, the space–frequency problem is solved as a whole.
 
 Single-frequency and space–time problems are always solved as a whole.
@@ -69,7 +69,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `prob` - `InverseProblem`: inverse problem
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
 - `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and
-  `Multiplicative`, `MAP()` or `ElementWise()` for `Bayesian`)
+  `Multiplicative`, `MAP()` for `Bayesian`); optional, see [`default_algorithm`](@ref) (`Bayesian(ARD())` uses the element-wise algorithm)
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known diagonal noise covariance — not provided (default, equivalent to `I`), `σ²I`, or the noise variances (vector, or matrix with the layout of `y`). The data fidelity is `‖y - Hu‖²_{R⁻¹}`
 - `precision` - `Bool`: also return the posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` (`R` is then taken as the exact noise covariance)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`

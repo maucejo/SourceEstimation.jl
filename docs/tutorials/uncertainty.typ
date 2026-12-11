@@ -44,7 +44,7 @@ beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 f0 = (ωn[5] + ωn[6]) / 4π
-H = SV.solve(ModalFRFProblem(ωn, 0.01, f0:f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
+H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
 
 region, others = 17:29, setdiff(1:31, 17:29)
 uref = zeros(eltype(H), 31)
@@ -151,7 +151,7 @@ typst_table(["Method", "Relative error", "Correlation", "RMS error E", "Precisio
              for ((name, s), r) in zip(sols, ratio)])
 ```
 
-The accuracy combines the RMS error $E$ of the estimate and the precision $P$ of the posterior, $A^2 = E^2 + P^2$. The four posteriors have almost the same spread ($P approx 0.1$ N), set by the noise level and the conditioning of $H$, so that the accuracy is driven by the error: the group priors, which fit the field, are both truer and more accurate. Comparing $E$ and $P$ is also a check of the uncertainty: for the single-prior methods, the actual error is of the order of the predicted spread ($E approx P$), whereas for the group priors it is several times smaller ($E < P$): their posterior is conservative. The opposite situation, $E >> P$, would reveal an overconfident posterior.
+The accuracy combines the RMS error $E$ of the estimate and the precision $P$ of the posterior, $A^2 = E^2 + P^2$. The four posteriors have almost the same spread ($P approx 0.1$ N), set by the noise level and the conditioning of $bold(H)$, so that the accuracy is driven by the error: the group priors, which fit the field, are both truer and more accurate. Comparing $E$ and $P$ is also a check of the uncertainty: for the single-prior methods, the actual error is of the order of the predicted spread ($E approx P$), whereas for the group priors it is several times smaller ($E < P$): their posterior is conservative. The opposite situation, $E >> P$, would reveal an overconfident posterior.
 
 The last column summarizes the relative error, the correlation (as $100 - C$, so that smaller is better) and the accuracy with `performance_ratio`: the geometric mean of the ratios of each indicator to its best value among the methods. A value of 1 means that the method is the best for every indicator.
 
@@ -171,7 +171,7 @@ FRF = SV.solve(ModalFRFProblem(ωn, 0.01, freqs, ϕm, ϕu); type = :acc, progres
 Uref = zeros(ComplexF64, 31, length(freqs)); Uref[9, :] .= 1
 Y0 = reduce(hcat, [FRF[:, :, j] * Uref[:, j] for j in eachindex(freqs)])
 Y = agwn(Y0, 25)
-Rf = noise_variance(Y0, 25)       # one noise variance per measurement point
+Rf = noise_variance(Y0, 25) # one noise variance per measurement point
 
 solf = solve(InverseProblem(FRF, Y), Multiplicative(Lpq(2, 0.5)); R = Rf, precision = true)
 sdf = posterior_std(solf)

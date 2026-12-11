@@ -31,7 +31,7 @@ With $n_t$ time steps $t_k = (k-1) Delta t$, the displacement measured by sensor
 
 $ y_i (t_k) = sum_(l=1)^k sum_j h_(i j)(t_k - t_l) u_j (t_l) Delta t, $
 
-where $h_(i j)$ is the impulse response between point $j$ and sensor $i$. Stacking the time samples gives a block lower-triangular (Toeplitz) matrix $bold(H)$ of size $n_m n_t times n_u n_t$, acting on $"vec"(U)$ where $U$ is the $n_r times n_t$ matrix of the forces. For a modal model, $h_(i j)(t) = sum_n phi_n (x_i) phi_n (x_j) h_n (t)$ where $h_n (t)$ is the impulse response of the $n$-th single-degree-of-freedom mode. The modal basis of the steel beam and the impulse responses $h_n$ come from StructuralVibration.jl (`impulse_response` of a `Sdof`); the helper `convolution_matrix` of the documentation (see `_lib/setup.jl`) assembles them into the matrix $bold(H)$.
+where $h_(i j)$ is the impulse response between point $j$ and sensor $i$. Stacking the time samples gives a block lower-triangular (Toeplitz) matrix $bold(H)$ of size $n_y n_t times n_u n_t$, acting on $"vec"(U)$ where $U$ is the $n_u times n_t$ matrix of the forces. For a modal model, $h_(i j)(t) = sum_n phi_n (x_i) phi_n (x_j) h_n (t)$ where $h_n (t)$ is the impulse response of the $n$-th single-degree-of-freedom mode. The modal basis of the steel beam and the impulse responses $h_n$ come from StructuralVibration.jl (`impulse_response` of a `Sdof`); the helper `convolution_matrix` of the documentation (see `_lib/setup.jl`) assembles them into the matrix $bold(H)$.
 ```julia
 import StructuralVibration as SV
 using StructuralVibration: Beam, modefreq, modeshape, agwn
@@ -53,7 +53,7 @@ Uref = zeros(length(xu), length(t))
 Uref[3, :] .= @. exp(-((t - 0.01) / 0.0015)^2)
 Uref[7, :] .= @. 0.6 * sin(2π * 200 * t) * (0.02 < t < 0.04)
 
-Y0 = reshape(H * vec(Uref), length(xm), :) # nm × nt measurements
+Y0 = reshape(H * vec(Uref), length(xm), :) # ny × nt measurements
 Y = agwn(Y0, 25)
 prob = InverseProblem(H, Y)
 ```
@@ -111,7 +111,7 @@ typst_table(["Method", "Relative error", "Correlation", "Iterations"],
 The quadratic prior spreads the energy of the forces over all the points, while the mixed norm $ell_(2,0.5)$ concentrates it on the two loaded points.
 
 #calepin.elements.callout(kind: "note")[
-A space–time problem is solved as a whole, with a dense system of size $n_r n_t$. Its cost grows quickly with the number of time steps: for long signals, consider a frequency-domain formulation, or a sparse (assembled) operator if the impulse responses are short.
+A space–time problem is solved as a whole, with a dense system of size $n_u n_t$. Its cost grows quickly with the number of time steps: for long signals, consider a frequency-domain formulation, or a sparse (assembled) operator if the impulse responses are short.
 ]
 
 #next-steps(

@@ -39,7 +39,7 @@ beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 f0 = (ωn[5] + ωn[6]) / 4π
-H = SV.solve(ModalFRFProblem(ωn, 0.01, f0:f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
+H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
 
 region = 17:29 # rows of the distributed load
 others = setdiff(1:31, region) # rest of the beam
@@ -62,7 +62,7 @@ l1  = solve(prob, Multiplicative(Lq(1.0)));
 
 = Region-wise priors
 
-`Groups(rows₁ => term₁, rows₂ => term₂, ...)` defines the regularization term $R(bold(u)) = sum_g R_g (bold(u)_g)$, where the groups must form a partition of the rows of the unknown. Here, a sparse prior on the left part and a quadratic prior on the distributed load:
+`Groups(rows₁ => term₁, rows₂ => term₂, ...)` defines the regularization term $cal(R)(bold(u)) = sum_g R_g (bold(u)_g)$, where the groups must form a partition of the rows of the unknown. Here, a sparse prior on the left part and a quadratic prior on the distributed load:
 
 ```julia
 G = Groups(others => Lq(1.0), region => Lq(2.0));

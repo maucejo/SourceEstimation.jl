@@ -24,7 +24,7 @@ Factorization of `A = Hᴴ H + D` (`D` diagonal) by the Woodbury identity, on th
 **Fields**
 - `KD` - `Matrix`: `H D⁻¹` (`H̃ D⁻¹` for an invertible smoothing operator)
 - `d` - `Vector{<:Real}`: diagonal of `D`
-- `F` - `Cholesky`: factorization of `I + H D⁻¹ Hᴴ` (size `nm`)
+- `F` - `Cholesky`: factorization of `I + H D⁻¹ Hᴴ` (size `ny`)
 - `S` - `SmoothingOperator`: smoothing operator (`IdentitySmoothing` or `InvertibleSmoothing`)
 - `nu` - `Int`: number of rows of the unknown
 """
@@ -57,15 +57,15 @@ and on the smoothing operator, as for [`weighted_solve!`](@ref)).
   factorizations (one per sample of a block-diagonal operator)
 """
 posterior_factor(c::Overdetermined, S::SmoothingOperator, D) =
-    cholesky(Hermitian(c.HtH + weighted_gram(c, S, vec(D))))
+    posterior_cholesky(c.HtH + weighted_gram(c, S, vec(D)))
 posterior_factor(c::Underdetermined, ::IdentitySmoothing, D) =
     WoodburyFactor(c.H, vec(D), IdentitySmoothing(), c.nu)
 posterior_factor(c::Underdetermined, S::InvertibleSmoothing, D) =
     WoodburyFactor(standard_form(c, S), vec(D), S, c.nu)
 posterior_factor(c::Underdetermined, S::SingularSmoothing, D) =
-    cholesky(Hermitian(gram(c) + weighted_gram(c, S, vec(D))))
+    posterior_cholesky(gram(c) + weighted_gram(c, S, vec(D)))
 posterior_factor(c::SparseCache, S::SmoothingOperator, D) =
-    cholesky(Hermitian(sparse_system_matrix(c, S, vec(D))))
+    posterior_cholesky(sparse_system_matrix(c, S, vec(D)))
 posterior_factor(c::BlockCache, S::SmoothingOperator, D) =
     [posterior_factor(c.blocks[j], S, view(D, :, j:j)) for j in 1:c.ns]
 

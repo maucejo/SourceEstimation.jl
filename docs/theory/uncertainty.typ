@@ -27,15 +27,15 @@ where $H$ is the whitened operator (real or complex, $A^H$ being the transpose o
 - it is sparse for assembled space–frequency problems (blocks plus a band), whereas the covariance $Q^(-1)$ is dense: a few megabytes instead of 1.3 GB for 21 points and 451 frequencies;
 - it contains all the information, including the correlations between frequencies.
 
-`sol.posterior` stores a factorization of $A$ chosen by dispatch, as for the resolution: dense Cholesky (normal equations), Woodbury factorization (underdetermined regime, factorization of $I + H D^(-1) H^H$ of size $n_m$), sparse Cholesky (CHOLMOD) or one factorization per block. All the posterior quantities are computed on demand by applying $A^(-1)$ to blocks of right-hand sides.
+`sol.posterior` stores a factorization of $A$ chosen by dispatch, as for the resolution: dense Cholesky (normal equations), Woodbury factorization (underdetermined regime, factorization of $I + H D^(-1) H^H$ of size $n_y$), sparse Cholesky (CHOLMOD) or one factorization per block. All the posterior quantities are computed on demand by applying $A^(-1)$ to blocks of right-hand sides.
 
 = Marginal covariances by block solves
 
-The diagonal block of sample $j$ (frequency or time step) is obtained by applying $A^(-1)$ to the $n_r$ corresponding columns $E_j$ of the identity:
+The diagonal block of sample $j$ (frequency or time step) is obtained by applying $A^(-1)$ to the $n_u$ corresponding columns $E_j$ of the identity:
 
 $ Sigma_(j j) = 1/tau_n (A^(-1) E_j)_([j], :). $
 
-The exact marginal covariances are thus obtained without forming the $n times n$ covariance matrix (memory $n dot n_r$ during the computation, $n_f n_r^2$ for the result). `posterior_std` takes the square root of their diagonal, `posterior_covariance(sol; full = true)` returns the full covariance.
+The exact marginal covariances are thus obtained without forming the $n times n$ covariance matrix (memory $n dot n_u$ during the computation, $n_f n_u^2$ for the result). `posterior_std` takes the square root of their diagonal, `posterior_covariance(sol; full = true)` returns the full covariance.
 
 = Sampling by perturbation–optimization
 
@@ -65,7 +65,7 @@ $ A^(-1) B^H epsilon = R^(-1) R^(-H) R^H Q_B^H epsilon = R^(-1) (Q_B^H epsilon),
 
 where $Q_B^H epsilon tilde cal(N)(0, I_n)$ since $Q_B$ has orthonormal columns. Perturbation–optimization *is* the standard sampler, without ever computing $R$ or $Q_B$. This justifies its use in the package:
 
-+ *no additional factorization*: applying $A^(-1)$ with the factorization of the solver is enough. In the underdetermined regime, the solver has no Cholesky factor of $A$ ($n_r times n_r$) but a factorization of $I + H D^(-1) H^H$ ($n_m times n_m$): each sample costs $O(n_m n_r)$ instead of an $O(n_r^3)$ factorization;
++ *no additional factorization*: applying $A^(-1)$ with the factorization of the solver is enough. In the underdetermined regime, the solver has no Cholesky factor of $A$ ($n_u times n_u$) but a factorization of $I + H D^(-1) H^H$ ($n_y times n_y$): each sample costs $O(n_y n_u)$ instead of an $O(n_u^3)$ factorization;
 + *no covariance*: neither $Q^(-1)$ nor its square root is formed; for assembled problems, the joint samples keep the correlations between frequencies with the sole sparse factorization of $A$;
 + *a single code* for all the regimes and operators (dense, blocks, sparse).
 

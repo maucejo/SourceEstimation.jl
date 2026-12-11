@@ -33,6 +33,7 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-InverseProblem>)[`InverseProblem`]], [type], [Problem], [Linear inverse problem `y = H u + n`.],
   [#link(<api-Lq>)[`Lq`]], [type], [Regularization terms], [`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` — equivalently, a generalized Gaussian prior of shape `q`.],
   [#link(<api-Lpq>)[`Lpq`]], [type], [Regularization terms], [Mixed `ℓp,q` regularization term for matrix unknowns (rows = reconstruction points, columns = frequencies or time samples):],
+  [#link(<api-ARD>)[`ARD`]], [type], [Regularization terms], [Automatic Relevance Determination prior of the #link(<api-Bayesian>)[`Bayesian`] formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.],
   [#link(<api-Groups>)[`Groups`]], [type], [Regularization terms], [Group (region-wise) regularization `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`.],
   [#link(<api-fd_weights>)[`fd_weights`]], [function], [Smoothing operators], [Finite-difference weights on a uniform grid (port of `ufdwt`, G. von Winckel).],
   [#link(<api-diff_operator>)[`diff_operator`]], [function], [Smoothing operators], [Finite-difference operator of a 1D uniform grid of `n` points (port of `Dx_1D`).],
@@ -50,7 +51,6 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-LambdaMax>)[`LambdaMax`]], [type], [Parameter choice rules], [Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007).],
   [#link(<api-IR>)[`IR`]], [type], [Algorithms], [Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020).],
   [#link(<api-MAP>)[`MAP`]], [type], [Algorithms], [Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019).],
-  [#link(<api-ElementWise>)[`ElementWise`]], [type], [Algorithms], [Element-wise Bayesian algorithm (Relevance Vector Regression) for #link(<api-Bayesian>)[`Bayesian`]: each component of `L u` has its own Gaussian prior precision, estimated jointly with `u` (sparse Bayesian learning).],
   [#link(<api-solve>)[`solve`]], [function], [Resolution], [Solve the inverse problem `prob` with the given regularization `formulation`.],
   [#link(<api-InverseSolution>)[`InverseSolution`]], [type], [Resolution], [Result of #link(<api-solve>)[`solve`].],
   [#link(<api-posterior_std>)[`posterior_std`]], [function], [Uncertainty quantification], [Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Q⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Q⁻¹` is never formed.],
@@ -90,10 +90,10 @@ Linear inverse problem `y = H u + n`. The layout of the unknown depends on the t
   columns: 4,
   align: left,
   table.header([*`H`*], [*`y`*], [*unknown `u`*], [*use case*]),
-  [`AbstractMatrix` (`nm × nu`)], [`AbstractVector`], [vector (`nu`)], [one frequency],
-  [`AbstractVector` of `nm × nu` matrices], [`AbstractMatrix` (`nm × nf`)], [matrix `nu × nf`], [space–frequency],
-  [`AbstractArray{T,3}` (`nm × nu × nf`)], [`AbstractMatrix` (`nm × nf`)], [matrix `nu × nf`], [space–frequency],
-  [`AbstractMatrix` (`nm·nt × nu·nt`)], [`AbstractMatrix` (`nm × nt`)], [matrix `nu × nt`], [space–time],
+  [`AbstractMatrix` (`ny × nu`)], [`AbstractVector`], [vector (`nu`)], [one frequency],
+  [`AbstractVector` of `ny × nu` matrices], [`AbstractMatrix` (`ny × nf`)], [matrix `nu × nf`], [space–frequency],
+  [`AbstractArray{T,3}` (`ny × nu × nf`)], [`AbstractMatrix` (`ny × nf`)], [matrix `nu × nf`], [space–frequency],
+  [`AbstractMatrix` (`ny·nt × nu·nt`)], [`AbstractMatrix` (`ny × nt`)], [matrix `nu × nt`], [space–time],
   [`AbstractSparseMatrix`], [`AbstractVector` or `AbstractMatrix`], [as above], [assembled problem (e.g. vectorized space–frequency problem with coupled frequencies)],
 )
 
@@ -112,7 +112,7 @@ Rows of the unknown always correspond to reconstruction points, so that #link(<a
 
 = Regularization terms
 
-Priors on the sources: ℓq norms, mixed norms and region-wise groups.
+Priors on the sources: ℓq norms, mixed norms, ARD prior and region-wise groups.
 
 #el("div", class: "se-api-entry")[
 #el("div", class: "se-api-head")[
@@ -164,7 +164,7 @@ For a *vectorized* problem (`u = vec(U)`, see #link(<api-space_sample_operator>)
 *Inputs*
 
 - `p` - `Real`: norm parameter on the columns (spectral/temporal content), `0 < p ≤ 2` (`p ≤ 1`: narrow-band or impulsive, `p = 2`: broadband or continuous)
-- `q` - `Real`: norm parameter on the rows (spatial distribution), `0 < q ≤ 2` (`q ≤ 1`: localized, `q = 2`: distributed)
+- `q` - `Real`: norm parameter on the rows (spatial distribution), `0 < q ≤ 2` (`q ≤ 1`:   localized, `q = 2`: distributed)
 - `L` - `AbstractMatrix` or `UniformScaling`: operator acting on the rows (identity by default), or on `vec(U)` for a vectorized problem
 - `Lc` - `Nothing` or `AbstractMatrix`: operator acting on the columns (`ns` columns) for a space–frequency or space–time problem (`nothing`: none)
 - `samples` - `Nothing` or `Integer`: number of columns of `L u` for a vectorized problem (`nothing`: matrix unknown); not used with `Lc`
@@ -172,6 +172,36 @@ For a *vectorized* problem (`u = vec(U)`, see #link(<api-space_sample_operator>)
 *Outputs*
 
 - `term` - `Lpq`: regularization term
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `ARD` <api-ARD>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+ARD(; L = I)
+```
+
+Automatic Relevance Determination prior of the #link(<api-Bayesian>)[`Bayesian`] formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.
+
+```
+p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 real, 1 complex)
+```
+
+`Bayesian(ARD())` is the Relevance Vector Regression (Tipping, JMLR 2001). The prior is Gaussian component-wise, but the precisions of the irrelevant components grow without bound, so that the estimate is sparse. Unlike #link(<api-Lq>)[`Lq`], it has no shape parameter and is not available for the additive and multiplicative formulations.
+
+*Inputs*
+
+- `L` - `AbstractMatrix` or `UniformScaling`: operator acting on the rows of the unknown (identity by default)
+
+*Outputs*
+
+- `term` - `ARD`: prior, to be passed to #link(<api-Bayesian>)[`Bayesian`]
 
 ]
 
@@ -419,7 +449,7 @@ Multiplicative regularization — no regularization parameter to tune beforehand
 
 ```julia
 #| eval: false
-Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.05, 2.0))
+Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.01, 2.0))
 ```
 
 Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
@@ -430,13 +460,15 @@ p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(
 
 Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
 
+With an #link(<api-ARD>)[`ARD`] prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
+
 *Inputs*
 
-- `prior` - `RegularizationTerm`: `Lq` terms (possibly in `Groups`) giving the initial shapes `q_g` and the smoothing operators
+- `prior` - `RegularizationTerm`: `Lq` terms (possibly in `Groups`) giving the initial shapes `q_g` and the smoothing operators, or `ARD` terms (possibly in `Groups`, not mixed with `Lq` terms)
 - `τn` - `Real` or `Estimated`: noise precision. `τn = 1` means that `R` is the exact noise covariance. By default, `τn = 1` when `R` is given to `solve`, estimated otherwise
-- `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group)
-- `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior`
-- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters
+- `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group); `Estimated()` only for an `ARD` prior
+- `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior` (`Lq` terms)
+- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms)
 
 *Outputs*
 
@@ -556,7 +588,7 @@ Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 
 LambdaMax()
 ```
 
-Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007). Only used to initialize iterative algorithms (`init` keyword); default initialization of `ElementWise()`.
+Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007). Only used to initialize iterative algorithms (`init` keyword); default initialization of `Bayesian(ARD())`.
 
 ]
 
@@ -592,23 +624,7 @@ Iteratively Reweighted algorithm derived from the direct application of the firs
 MAP()
 ```
 
-Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for #link(<api-Bayesian>)[`Bayesian`].
-
-]
-
-#el("div", class: "se-api-entry")[
-#el("div", class: "se-api-head")[
-== `ElementWise` <api-ElementWise>
-
-#el("span", class: "se-api-kind se-api-kind-type")[Type]
-]
-
-```julia
-#| eval: false
-ElementWise()
-```
-
-Element-wise Bayesian algorithm (Relevance Vector Regression) for #link(<api-Bayesian>)[`Bayesian`]: each component of `L u` has its own Gaussian prior precision, estimated jointly with `u` (sparse Bayesian learning).
+Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for #link(<api-Bayesian>)[`Bayesian`] with `Lq` priors.
 
 ]
 
@@ -625,14 +641,14 @@ Solving a problem and inspecting its solution.
 
 ```julia
 #| eval: false
-solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-4, maxiter = 100, init)
+solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init)
 ```
 
 Solve the inverse problem `prob` with the given regularization `formulation`. When the algorithm is omitted, `default_algorithm` is used.
 
 For a space–frequency problem (block-diagonal operator), the resolution strategy depends on the regularization terms (dispatch on `sample_coupling`):
 
-- `Lq` terms only: frequency-by-frequency resolution — each frequency is an independent problem with its own regularization parameter(s), hyperparameters and stopping criterion, solved in parallel;
+- `Lq` or `ARD` terms only: frequency-by-frequency resolution — each frequency is an independent problem with its own regularization parameter(s), hyperparameters and stopping criterion, solved in parallel;
 - at least one `Lpq` term: the mixed norm couples the frequencies, the space–frequency problem is solved as a whole.
 
 Single-frequency and space–time problems are always solved as a whole.
@@ -641,7 +657,7 @@ Single-frequency and space–time problems are always solved as a whole.
 
 - `prob` - `InverseProblem`: inverse problem
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
-- `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` or `ElementWise()` for `Bayesian`)
+- `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` for `Bayesian`); optional, see `default_algorithm` (`Bayesian(ARD())` uses the element-wise algorithm)
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known diagonal noise covariance — not provided (default, equivalent to `I`), `σ²I`, or the noise variances (vector, or matrix with the layout of `y`). The data fidelity is `‖y - Hu‖²_{R⁻¹}`
 - `precision` - `Bool`: also return the posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` (`R` is then taken as the exact noise covariance)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
@@ -819,15 +835,15 @@ ill_posedness(H, y; R = nothing, window = 5, τ = 2)
 
 Indicators of the ill-posedness of the linear inverse problem `y = H u + n`, computed from the singular value decomposition `H = Σᵢ σᵢ vᵢ wᵢᴴ` and the Fourier coefficients of the data `βᵢ = |vᵢᴴ y|`, whose least-squares solution reads `u_LS = Σᵢ (vᵢᴴ y / σᵢ) wᵢ`.
 
-*Discrete Picard condition.* Writing `vᵢᴴ y = vᵢᴴ H u + vᵢᴴ n`, the coefficients of the exact data `|vᵢᴴ H u| = σᵢ |wᵢᴴ u|` decay with the singular values, whereas those of the noise stay at the level `η = √E|vᵢᴴ n|²`. A meaningful solution can only be recovered if the exact coefficients decay _faster_ than the singular values (discrete Picard condition); the components below the noise level must be filtered out by the regularization. The function returns:
+*Discrete Picard condition.* Writing `vᵢᴴ y = vᵢᴴ H u + vᵢᴴ n`, the coefficients of the exact data `|vᵢᴴ H u| = σᵢ |wᵢᴴ u|` decay with the singular values, whereas those of the noise stay at the level `η = √E[|vᵢᴴ n|²]`. A meaningful solution can only be recovered if the exact coefficients decay _faster_ than the singular values (discrete Picard condition); the components below the noise level must be filtered out by the regularization. The function returns:
 
-- the noise level `η`: `1` when the noise covariance `R` is given (the problem is whitened, so that `E|vᵢᴴ n|² = 1` for real and circular complex noise); otherwise it is estimated from the part of the data outside the range of `H` when `m > rank(H)`, `η² = (‖y‖² - Σᵢ βᵢ²) / (m - rank(H))`, or else from the RMS value of the last quarter of the coefficients (assumed dominated by the noise);
+- the noise level `η`: `1` when the noise covariance `R` is given (the problem is whitened, so that `E[|vᵢᴴ n|²] = 1` for real and circular complex noise); otherwise it is estimated from the part of the data outside the range of `H` when `ny > rank(H)`, `η² = (‖y‖² - Σᵢ βᵢ²) / (ny - rank(H))`, or else from the RMS value of the last quarter of the coefficients (assumed dominated by the noise);
 - the Picard index `k`: number of leading components whose coefficients, smoothed by a moving geometric mean over `window` components (`β̄ᵢ`), exceed `τ η`;
 - the Picard slope `b`, from the fit `log β̄ᵢ ≈ a + b log σᵢ` over these `k` components: the coefficients decay as `σᵢᵇ`, and the condition holds for `b > 1`.
 
 *Other indicators.* Condition number `σ₁ / σ_min`, numerical rank, dimension of the null space (unknown components invisible in the data, e.g. underdetermined problems), polynomial decay rate `α` of the singular values (`σᵢ ≈ σ₁ i^(-α)`) and the resulting classification of the problem: mildly (`α ≤ 1`), moderately (`α > 1`) or severely ill-posed (faster, exponential decay).
 
-The problem is analyzed as the solver sees it: whitened by `R` (same values as the keyword `R` of #link(<api-solve>)[`solve`]), one analysis per sample for a block-diagonal space–frequency problem, a single one for a space–time or assembled problem (an assembled sparse operator is converted to a dense matrix: the SVD costs `O(m n min(m, n))`). The indicators do not depend on the regularization.
+The problem is analyzed as the solver sees it: whitened by `R` (same values as the keyword `R` of #link(<api-solve>)[`solve`]), one analysis per sample for a block-diagonal space–frequency problem, a single one for a space–time or assembled problem (an assembled sparse operator is converted to a dense matrix: the SVD costs `O(ny nu min(ny, nu))`). The indicators do not depend on the regularization.
 
 *Inputs*
 
@@ -868,7 +884,7 @@ Result of #link(<api-ill_posedness>)[`ill_posedness`] for one linear system `y =
 
 *Fields*
 
-- `σ` - `Vector{Float64}`: singular values of `H`, in decreasing order (`min(m, n)` values)
+- `σ` - `Vector{Float64}`: singular values of `H`, in decreasing order (`min(ny, nu)` values)
 - `β` - `Vector{Float64}`: Fourier coefficients of the data `|vᵢᴴ y|`, `vᵢ` being the left singular vectors
 - `βm` - `Vector{Float64}`: coefficients smoothed by a moving geometric mean (window `window`)
 - `noise_level` - `Float64`: noise level `η` of the coefficients, RMS value of `|vᵢᴴ n|` (`1` when the noise covariance is given, estimated otherwise)
@@ -877,8 +893,8 @@ Result of #link(<api-ill_posedness>)[`ill_posedness`] for one linear system `y =
 - `picard_slope` - `Float64`: slope `b` of the least-squares fit `log β̄ᵢ ≈ a + b log σᵢ` over the `k` first components (`NaN` if `k < 3`); the coefficients decay as `σᵢᵇ`
 - `picard_satisfied` - `Bool`: discrete Picard condition, `b > 1`: above the noise level, the coefficients decay faster than the singular values
 - `condition_number` - `Float64`: `σ₁ / σ_min` (`Inf` for a singular operator)
-- `numerical_rank` - `Int`: number of singular values above `max(m, n) eps σ₁`
-- `nullity` - `Int`: dimension of the null space, `n - numerical_rank`: components of the unknown that do not affect the data at all
+- `numerical_rank` - `Int`: number of singular values above `max(ny, nu) eps σ₁`
+- `nullity` - `Int`: dimension of the null space, `nu - numerical_rank`: components of the unknown that do not affect the data at all
 - `decay_rate` - `Float64`: degree `α` of the polynomial decay `σᵢ ≈ σ₁ i^(-α)` (least-squares fit over the numerical rank)
 - `severity` - `Symbol`: `:mild` (`α ≤ 1`), `:moderate` (`α > 1`) or `:severe` (the singular values decay faster than polynomially: an exponential `σᵢ ≈ σ₁ e^(-μ i)` fits better)
 

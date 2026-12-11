@@ -15,7 +15,7 @@ sol.u                                               # reconstructed field
 ```
 
 * Problem:          [`InverseProblem`](@ref)
-* Regularization terms (priors): [`Lq`](@ref), [`Lpq`](@ref), [`Groups`](@ref)
+* Regularization terms (priors): [`Lq`](@ref), [`Lpq`](@ref), [`ARD`](@ref), [`Groups`](@ref)
 * Formulations:     [`Additive`](@ref), [`Multiplicative`](@ref), [`Bayesian`](@ref)
 * Parameter choice: [`LCurve`](@ref), [`GCV`](@ref), [`BayesEstimator`](@ref), [`Heuristic`](@ref)
 * Algorithms:       [`IR`](@ref), [`MAP`](@ref)
@@ -37,7 +37,7 @@ include("types/problem.jl")      # forward operators, InverseProblem
 export InverseProblem
 
 include("types/priors.jl")       # regularization terms / priors
-export Lq, Lpq, Groups
+export Lq, Lpq, ARD, Groups
 
 include("types/choices.jl")      # regularization parameter choice rules
 export LCurve, GCV, BayesEstimator, Heuristic, LambdaMax
@@ -46,7 +46,7 @@ include("types/formulations.jl") # additive, multiplicative, Bayesian formulatio
 export Additive, Multiplicative, Bayesian, Estimated, Fixed
 
 include("types/algorithms.jl")   # resolution algorithms
-export IR, MAP, ElementWise
+export IR, MAP
 
 include("types/solution.jl")     # result type
 export InverseSolution

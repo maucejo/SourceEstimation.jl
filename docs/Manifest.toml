@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "f2c20c44911c18b50064a27408d7633d621e6232"
+project_hash = "bf640ae54f3440cce305db509b58240b9dad5180"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1988,10 +1988,9 @@ version = "2.12.1"
 
 [[deps.StructuralVibration]]
 deps = ["DSP", "DataInterpolations", "FFTW", "FastGaussQuadrature", "LinearAlgebra", "Optim", "Peaks", "Polynomials", "ProgressMeter", "Random", "SkipNan", "SpecialFunctions", "Statistics", "ToeplitzMatrices"]
-git-tree-sha1 = "7df730222051587c1782efc308f115ee26e4c79b"
-registries = "General"
+path = "/Users/maucejo/Documents/01_Recherche/04_Projets/Codes/Julia/StructuralVibration"
 uuid = "85cedecc-ec67-4717-8ef3-ce3f1b8dc459"
-version = "1.12.0"
+version = "1.12.1"
 
     [deps.StructuralVibration.extensions]
     SVAnimExt = ["Meshes", "Makie"]

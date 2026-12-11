@@ -14,13 +14,13 @@ initial_weights(c::BlockCache, reg, λ::AbstractVector) = repeat(transpose(float
 initial_weights(c::BlockCache, reg, λ::Real) = fill(float(λ), reg.nout, c.ns)
 
 """
-    solve_joint(prob, f::Bayesian, ElementWise(); R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
+    solve_joint(prob, f::Bayesian{<:ARDPrior}, ElementWise(); R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
 
-Element-wise Bayesian regularization (Relevance Vector Regression): MAP of a hierarchical model where each component of `L u` has its own Gaussian prior precision `τ_i`, alternating the updates of the precisions, of `τn` (if `Estimated()`) and of `u`. Only the smoothing operators of `f.prior` are used: the prior is Gaussian (`q = 2`), so all its terms must be `Lq(2.0)`, and the signal precisions must be `Estimated()`.
+Element-wise Bayesian regularization (Relevance Vector Regression): MAP of the hierarchical model of an [`ARD`](@ref) prior, where each component of `L u` has its own Gaussian prior precision `τ_i`, alternating the updates of the precisions, of `τn` (if `Estimated()`) and of `u`.
 
 **Inputs**
 - `prob` - `InverseProblem`: inverse problem
-- `f` - `Bayesian`: Bayesian formulation (`τn` fixed or estimated, as for `MAP()`)
+- `f` - `Bayesian`: Bayesian formulation with an `ARD` prior (`τn` fixed or estimated, as for `MAP()`)
 - `R` - noise covariance (see [`solve`](@ref)), `nothing` if not provided
 - `precision` - `Bool`: also return the posterior precision `τn (H̃ᴴH̃ + Lᴴ Λ L)` and the posterior
   model (see [`solve`](@ref))
@@ -32,13 +32,8 @@ Element-wise Bayesian regularization (Relevance Vector Regression): MAP of a hie
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, element-wise regularization parameters `Λ = τ / τn` (layout of `L u`; MAP `½‖y - Hu‖²_R + ½ Σᵢ Λᵢ |vᵢ|²` for real data, `‖y - Hu‖²_R + Σᵢ Λᵢ |vᵢ|²` for complex data) in `sol.λ`, hyperparameters `(τn, τs)` in `sol.hyper` (`τs`: element-wise precisions), convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Bayesian, ::ElementWise; R = nothing,
-               precision = false, tol = 1e-8, maxiter = 200, init = nothing)
-    f.τs isa Estimated ||
-        throw(ArgumentError("the element-wise algorithm estimates the signal precisions: use τs = Estimated()"))
+function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, ::ElementWise; R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
     c, reg = setup(prob, f.prior, R)
-    all(t -> t isa Lq && t.q == 2, reg.terms) ||
-        throw(ArgumentError("the element-wise algorithm uses Gaussian priors: all terms must be Lq(2.0)"))
     return elementwise_solve(prob, c, reg, noise_spec(f.τn, R), posterior_request(precision), tol, maxiter, init)
 end
 

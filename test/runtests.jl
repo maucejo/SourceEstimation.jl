@@ -5,12 +5,12 @@ using SparseArrays
 using Test
 
 # Simply supported beam, modal synthesis of the transfer functions
-function beam_frf(ω; nm = 30, nu = 25, nmodes = 30, ξ = 0.01)
-    xm = range(0, 1, length = nm + 2)[2:end-1]
+function beam_frf(ω; ny = 30, nu = 25, nmodes = 30, ξ = 0.01)
+    xm = range(0, 1, length = ny + 2)[2:end-1]
     xr = range(0, 1, length = nu + 2)[2:end-1]
     ωn = [(n * π)^2 * 50 for n in 1:nmodes]
     return [sum(sin(n * π * xm[i]) * sin(n * π * xr[j]) / (ωn[n]^2 - ω^2 + 2im * ξ * ωn[n] * ω)
-                for n in 1:nmodes) for i in 1:nm, j in 1:nu]
+                for n in 1:nmodes) for i in 1:ny, j in 1:nu]
 end
 
 # Reference inverse by a factorization-based solve (no explicit inverse): A \ I
@@ -125,7 +125,7 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         Random.seed!(0)
         IP = SourceEstimation
         # every regime × smoothing operator × field, against the explicit formulas
-        for T in (Float64, ComplexF64), (nm, nu) in ((12, 8), (8, 8), (5, 8)), ns in (1, 3)
+        for T in (Float64, ComplexF64), (ny, nu) in ((12, 8), (8, 8), (5, 8)), ns in (1, 3)
             Lsq = diagm(nu, nu, 0 => fill(2.0, nu), 1 => -ones(nu - 1))       # square invertible
             Lrect = diagm(nu, nu, 0 => -ones(nu), 1 => ones(nu - 1))[1:nu-1, :]   # rectangular
             for (Lop, Lm) in ((IP.IdentitySmoothing(), Matrix(1.0I, nu, nu)),
@@ -133,16 +133,16 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
                               (IP.MatrixSmoothing(sparse(Lrect)), Lrect))
                 Lg = kron(I(ns), Lm)
                 # dense operator acting on vec(U) (space–time layout when ns > 1)
-                H, y = randn(T, nm * ns, nu * ns), randn(T, nm, ns)
+                H, y = randn(T, ny * ns, nu * ns), randn(T, ny, ns)
                 c = IP.linear_cache(InverseProblem(H, ns == 1 ? vec(y) : y))
-                @test (c isa IP.Underdetermined) == (nm < nu)
+                @test (c isa IP.Underdetermined) == (ny < nu)
                 D = rand(size(Lm, 1), ns) .+ 0.1
                 A = H'H + Lg' * Diagonal(vec(D)) * Lg
                 @test vec(IP.weighted_solve(c, Lop, D)) ≈ A \ (H' * vec(y))
                 @test IP.inverse_apply(IP.posterior_factor(c, Lop, D), Matrix{T}(I, nu * ns, nu * ns)) ≈ solve_identity(A)
                 @test IP.precision_matrix(c, Lop, D, 2.0) ≈ 2A
                 # block-diagonal operator
-                Hs = [randn(T, nm, nu) for _ in 1:ns]
+                Hs = [randn(T, ny, nu) for _ in 1:ns]
                 cb = IP.linear_cache(InverseProblem(Hs, y))
                 U = IP.weighted_solve(cb, Lop, D)
                 Fb = IP.posterior_factor(cb, Lop, D)
@@ -269,10 +269,10 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
     @testset "Operator along the samples Lf (MSSP 2018)" begin
         IP = SourceEstimation
         Random.seed!(14)
-        nm, nu, nf = 14, 10, 8
-        Hs = [randn(ComplexF64, nm, nu) for _ in 1:nf]
+        ny, nu, nf = 14, 10, 8
+        Hs = [randn(ComplexF64, ny, nu) for _ in 1:nf]
         U = zeros(ComplexF64, nu, nf); U[4, :] .= 1
-        Y = reduce(hcat, [Hs[j] * U[:, j] for j in 1:nf]) .+ 0.01randn(ComplexF64, nm, nf)
+        Y = reduce(hcat, [Hs[j] * U[:, j] for j in 1:nf]) .+ 0.01randn(ComplexF64, ny, nf)
         Lf = diff_operator(nf, 1)
         pb, pv = InverseProblem(Hs, Y), InverseProblem(blockdiag(sparse.(Hs)...), vec(Y))
         @test IP.sample_coupling(Lpq(2, 0.5; Lc = Lf)) isa IP.SmoothedSamples
@@ -298,19 +298,19 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         Xc = X .- vec(a.u)
         @test isapprox(Xc * Xc' / size(X, 2), Σb; rtol = 0.05)
         # space–time (dense): marginal blocks per time step from the dense covariance
-        Hst, Yst = randn(nm * 4, nu * 4), randn(nm, 4)
+        Hst, Yst = randn(ny * 4, nu * 4), randn(ny, 4)
         sm = solve(InverseProblem(Hst, Yst), Additive(Lpq(2, 1); λ = 0.1); precision = true)
         Σm, Σf = posterior_covariance(sm), posterior_covariance(sm; full = true)
         @test length(Σm) == 4 && Σm[3] ≈ Σf[2nu+1:3nu, 2nu+1:3nu] && Σf ≈ solve_identity(Matrix(sm.precision))
         # groups, per-point noise variances
-        r = 0.01 .+ rand(nm)
+        r = 0.01 .+ rand(ny)
         a = solve(pb, Multiplicative(Groups(1:5 => Lpq(2, 0.5; Lc = Lf), 6:10 => Lq(1.0))); R = r, init = 1e-2)
         b = solve(pv, Multiplicative(Groups(sample_rows(1:5, nu, nf) => Lpq(2, 0.5; L = space_sample_operator(5, nf; Lc = Lf), samples = nf),
                                             sample_rows(6:10, nu, nf) => Lq(1.0))); R = repeat(r, nf), init = 1e-2)
         @test vec(a.u) ≈ b.u
         # space–time problem (dense convolution matrix), spatial and temporal operators
         nt = 6
-        Ht, Yt = randn(nm * nt, nu * nt), randn(nm, nt)
+        Ht, Yt = randn(ny * nt, nu * nt), randn(ny, nt)
         Lsp, Lt = diff_operator(nu, 2; npts = 5), diff_operator(nt, 1)
         a = solve(InverseProblem(Ht, Yt), Additive(Lpq(2, 1; L = Lsp, Lc = Lt); λ = 0.1))
         b = solve(InverseProblem(Ht, vec(Yt)),
@@ -367,7 +367,7 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         @test s.u ≈ Xr rtol = 1e-8
         @test s.λ ≈ λr rtol = 1e-8
         @test all(posterior_covariance(s)[f] ≈ Pr[f] for f in eachindex(ωs))
-        # per-point variances: vector, Diagonal or diagonal matrix nm × nm
+        # per-point variances: vector, Diagonal or diagonal matrix ny × ny
         for R in (Diagonal(r), Matrix(Diagonal(r)))
             @test solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5)); R, init = LambdaMax(), maxiter = 50, tol = 1e-8).u ≈ s.u
         end
@@ -478,29 +478,55 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
             return X, solve_identity(AtA + Λ)
         end
         Random.seed!(9)
-        for T in (Float64, ComplexF64), (nm, nu) in ((30, 20), (15, 25))
+        for T in (Float64, ComplexF64), (ny, nu) in ((30, 20), (15, 25))
             σ = 0.05
             u = zeros(T, nu); u[[4, 13]] .= (1, -2)
             # dense operator, R = σ² I (τn = 1)
-            H = randn(T, nm, nu)
-            y = H * u + σ * randn(T, nm)
-            s = solve(InverseProblem(H, y), Bayesian(Lq(2.0)), ElementWise(); R = σ^2 * I, precision = true)
+            H = randn(T, ny, nu)
+            y = H * u + σ * randn(T, ny)
+            s = solve(InverseProblem(H, y), Bayesian(ARD()); R = σ^2 * I, precision = true)
             Xr, Pr = rvr_ref(H / σ, y / σ)
             @test s.u ≈ Xr rtol = 1e-6
             @test posterior_covariance(s) ≈ Pr rtol = 1e-6
             @test s.hyper.τn == 1
             # block-diagonal operator: one RVR per frequency
-            Hs = [randn(T, nm, nu) for _ in 1:3]
-            Y = reduce(hcat, [Hj * u + σ * randn(T, nm) for Hj in Hs])
-            s = solve(InverseProblem(Hs, Y), Bayesian(Lq(2.0)), ElementWise(); R = σ^2 * I, precision = true)
+            Hs = [randn(T, ny, nu) for _ in 1:3]
+            Y = reduce(hcat, [Hj * u + σ * randn(T, ny) for Hj in Hs])
+            s = solve(InverseProblem(Hs, Y), Bayesian(ARD()); R = σ^2 * I, precision = true)
             for j in 1:3
                 Xr, Pr = rvr_ref(Hs[j] / σ, Y[:, j] / σ)
                 @test s.u[:, j] ≈ Xr rtol = 1e-5
                 @test posterior_covariance(s)[j] ≈ Pr rtol = 1e-5
             end
         end
-        @test_throws ArgumentError solve(InverseProblem(randn(5, 4), randn(5)), Bayesian(Lq(1.0)), ElementWise())
-        @test_throws ArgumentError solve(InverseProblem(randn(5, 4), randn(5)), Bayesian(Lq(2.0); τs = 1.0), ElementWise())
+        # the ARD prior selects the element-wise algorithm and is only valid in the Bayesian formulation
+        IP = SourceEstimation
+        @test IP.default_algorithm(Bayesian(ARD())) isa IP.ElementWise
+        fg = Bayesian(Groups(1:5 => ARD(), 6:12 => ARD(L = diff_operator(7, 1))))
+        @test IP.default_algorithm(fg) isa IP.ElementWise
+        Hg = randn(20, 12); ug = zeros(12); ug[3] = 1; ug[6:12] .= 0.5   # sparse, then constant
+        sg = solve(InverseProblem(Hg, Hg * ug + 0.01randn(20)), fg; R = 1e-4I)
+        @test sg.converged && size(sg.λ, 1) == 5 + size(diff_operator(7, 1), 1)
+        @test sg.u ≈ ug rtol = 0.02
+        @test IP.default_algorithm(Bayesian(Lq(2.0))) isa MAP
+        @test IP.sample_coupling(ARD()) isa IP.IndependentSamples
+        @test_throws ArgumentError Bayesian(ARD(); τs = 1.0)
+        @test_throws ArgumentError Bayesian(Groups(1:2 => ARD(), 3:4 => Lq(1.0)))
+        @test_throws ArgumentError Additive(ARD())
+        @test_throws ArgumentError Multiplicative(Groups(1:2 => ARD(), 3:4 => Lq(1.0)))
+        @test_throws ArgumentError solve(InverseProblem(randn(5, 4), randn(5)), Bayesian(ARD()), MAP())
+        @test_throws MethodError solve(InverseProblem(randn(5, 4), randn(5)), Bayesian(Lq(2.0)), IP.ElementWise())
+        # ARD with L ≠ I on pure noise: Lᴴ D L with weights up to 1e18 is numerically indefinite, the Cholesky factorization falls back to Bunch–Kaufman / LU (iterations go on), but the posterior quantities are not available
+        Random.seed!(15)
+        Hn, yn = randn(20, 12), randn(20)
+        fn = Bayesian(ARD(L = diff_operator(12, 1)))
+        @test all(isfinite, solve(InverseProblem(Hn, yn), fn).u)
+        @test_throws ErrorException solve(InverseProblem(Hn, yn), fn; precision = true)
+        # fallback chain of the dense solves
+        A = [1.0 2.0; 2.0 1.0]                                   # symmetric indefinite
+        x = [1.0, 0.0]
+        @test IP.hermitian_ldiv!(copy(A), copy(x), B -> copyto!(B, A)) ≈ A \ x
+        @test_throws ErrorException IP.hermitian_ldiv!(zeros(2, 2), copy(x), B -> fill!(B, 0))
     end
 
     @testset "Frequency-by-frequency resolution" begin
@@ -540,8 +566,8 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         lo, up = credible_interval(s; nsamples = 200)
         @test size(lo) == size(U)
         # element-wise Bayesian: exactly one RVR per frequency
-        s = solve(prob, Bayesian(Lq(2.0)), ElementWise(); R = σ2)
-        ref = loop(Bayesian(Lq(2.0)), ElementWise())
+        s = solve(prob, Bayesian(ARD()); R = σ2)
+        ref = loop(Bayesian(ARD()), SourceEstimation.ElementWise())
         @test s.u ≈ reduce(hcat, [r.u for r in ref])
         @test size(s.λ) == size(U) && size(s.hyper.τs) == size(U)
         # mixed norm: the space–frequency problem is solved as a whole (one parameter)
@@ -553,10 +579,10 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
 
     @testset "Sparse operators (vectorized space–frequency problems)" begin
         Random.seed!(12)
-        nm, nu, nf = 12, 10, 8
-        Hs = [randn(ComplexF64, nm, nu) for _ in 1:nf]
+        ny, nu, nf = 12, 10, 8
+        Hs = [randn(ComplexF64, ny, nu) for _ in 1:nf]
         U = zeros(ComplexF64, nu, nf); U[4, :] .= 1
-        Y = reduce(hcat, [Hs[j] * U[:, j] for j in 1:nf]) .+ 0.01randn(ComplexF64, nm, nf)
+        Y = reduce(hcat, [Hs[j] * U[:, j] for j in 1:nf]) .+ 0.01randn(ComplexF64, ny, nf)
         Hb = blockdiag(sparse.(Hs)...)
         y = vec(Y)
         v = rand(length(y)) .+ 0.5
@@ -572,7 +598,7 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         # same results as the dense path
         for (f, alg, kw) in ((Multiplicative(Lq(0.5)), IR(), (init = 1e-2,)),
                              (Bayesian(Lq(1.0)), MAP(), (init = 1e-2,)),
-                             (Bayesian(Lq(2.0)), ElementWise(), (;)))
+                             (Bayesian(ARD()), SourceEstimation.ElementWise(), (;)))
             a, b = solve(ps, f, alg; kw..., precision = true), solve(pd, f, alg; kw..., precision = true)
             @test a.u ≈ b.u rtol = 1e-8
             @test posterior_covariance(a) ≈ posterior_covariance(b) rtol = 1e-6

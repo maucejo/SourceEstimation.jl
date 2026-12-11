@@ -45,7 +45,7 @@ The rows of the unknown are the points and the columns the samples. The strategy
   table.header([*Case*], [*Strategy*], [*Resolution*]),
   [space–frequency, `Lq` only], [per sample], [one independent problem per frequency, in parallel (own $alpha$, $lambda$ and convergence)],
   [space–frequency, `Lpq` without `Lc`], [joint (blocks)], [common weights and parameter, but $H^H H + D$ block-diagonal: frequency-by-frequency solves in parallel],
-  [space–time (dense), without `Lc`], [joint (dense)], [dense system of size $n_r n_t$, operator $I times.o L$],
+  [space–time (dense), without `Lc`], [joint (dense)], [dense system of size $n_u n_t$, operator $I times.o L$],
   [`Lpq` with `Lc`], [assembled], [automatically vectorized problem (sparse block-diagonal $H$, operator $L_c times.o L$), sparse Cholesky],
 )
 
@@ -61,13 +61,13 @@ The regime of the problem is a type parameter of the solver cache, and the metho
   columns: (auto, auto, 1fr, auto),
   align: left,
   table.header([*Regime*], [*`L`*], [*Method*], [*System size*]),
-  [$n_m >= n_r$], [any], [normal equations @eq-ir], [$n_r$],
-  [$n_m < n_r$], [$I$], [Woodbury identity], [$n_m$],
-  [$n_m < n_r$], [square, invertible], [Woodbury on $tilde(H) = H L^(-1)$], [$n_m$],
-  [$n_m < n_r$], [rectangular], [normal equations ($L^H D L$ singular)], [$n_r$],
+  [$n_y >= n_u$], [any], [normal equations @eq-ir], [$n_u$],
+  [$n_y < n_u$], [$I$], [Woodbury identity], [$n_y$],
+  [$n_y < n_u$], [square, invertible], [Woodbury on $tilde(H) = H L^(-1)$], [$n_y$],
+  [$n_y < n_u$], [rectangular], [normal equations ($L^H D L$ singular)], [$n_u$],
 )
 
-In the underdetermined regime, the push-through and Woodbury identities replace the $n_r times n_r$ system by an $n_m times n_m$ one:
+In the underdetermined regime, the push-through and Woodbury identities replace the $n_u times n_u$ system by an $n_y times n_y$ one:
 
 $ (H^H H + D)^(-1) H^H y = D^(-1) H^H (I + H D^(-1) H^H)^(-1) y, $
 $ (H^H H + L^H D L)^(-1) = L^(-1) (tilde(H)^H tilde(H) + D)^(-1) L^(-H). $

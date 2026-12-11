@@ -41,6 +41,6 @@ struct Heuristic <: ParameterChoice end
 
 Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value
 for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007). Only used to
-initialize iterative algorithms (`init` keyword); default initialization of `ElementWise()`.
+initialize iterative algorithms (`init` keyword); default initialization of `Bayesian(ARD())`.
 """
 struct LambdaMax <: ParameterChoice end

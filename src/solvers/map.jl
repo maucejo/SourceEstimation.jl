@@ -54,6 +54,9 @@ function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, prec
     return map_solve(prob, f, c, reg, noise_spec(f.τn, R), posterior_request(precision), tol, maxiter, inner_tol, inner_maxiter, map_init(init, c, reg))
 end
 
+solve_joint(::InverseProblem, ::Bayesian{<:ARDPrior}, ::MAP; kwargs...) =
+    throw(ArgumentError("an ARD prior is solved by the element-wise algorithm (Relevance Vector Regression): use solve(prob, Bayesian(ARD(...)))"))
+
 # Initial single-parameter solution: L-curve by default, heuristic value for sparse operators (no SVD available)
 map_init(::Nothing, c, reg) = LCurve()
 map_init(::Nothing, c::SparseCache, reg) = select_parameter(Heuristic(), c, reg.L, ones(real(eltype(c)), reg.nout, c.ns))

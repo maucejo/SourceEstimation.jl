@@ -2,6 +2,7 @@
 // Styles live in theme/css/sourceestimation.css.
 
 #let bm(x) = $bold(upright(#x))$
+#let sf(x) = $sans(upright(#x))$
 
 // Generic HTML element with an optional class. Outside of the HTML target (e.g. the query pass of Calepin, which collects the labels and headings of the page), the body is returned
 // as is, so that the labels and headings it contains are not lost.
@@ -96,6 +97,7 @@
 #let _spacing-accents = (
   "\u{300}": $\u{60}$,   // grave
   "\u{301}": $\u{B4}$,   // acute
+  "\u{302}": $\u{2C6}$,  // hat (U+0302 picks a wide, stretched variant in STIX Two Math)
   "\u{303}": $\u{2DC}$,  // tilde
   "\u{304}": $\u{AF}$,   // macron
   "\u{306}": $\u{2D8}$,  // breve
@@ -106,6 +108,13 @@
 )
 
 #let math-font = "STIX Two Math"
+
+// Calligraphic letters (`cal(…)`) of New Computer Modern Math, the rest of the equations being in STIX Two Math. Bound here, this `cal` shadows the built-in one in every page importing ui.typ:
+//  - block equations (SVG): the letter is drawn by Typst with New Computer Modern Math (embedded in Typst);
+//  - inline equations (MathML): the browser takes the calligraphic letters from a subset of New Computer Modern Math (assets/fonts/SECalligraphic-Regular.woff2), see _math-font-face.
+//    Typst writes `cal` as the script letter followed by the variation selector U+FE00 (chancery form), which Chromium (VS Code's browser) does not apply. In the subset, the script capitals are therefore mapped directly to their chancery glyphs and the variation-sequence table is removed: the result no longer depends on the browser (the roundhand forms of `scr` are not available inline). Bump `?v=` in the URL below when the font changes.
+#let cal-font = "New Computer Modern Math"
+#let cal(body) = text(font: cal-font, std.math.cal(body))
 
 // URL prefix from the current page back to the site root (same logic as
 // Calepin's runtime, which cannot be imported from a helper module).
@@ -122,8 +131,12 @@
 // @font-face is emitted here, with the path resolved by Calepin for this page.
 #let _math-font-face() = context {
   if target() == "html" {
-    let href = _site-root() + "assets/fonts/STIXTwoMath-Regular.woff2"
-    el("style", "@font-face { font-family: \"STIX Two Math\"; src: local(\"STIX Two Math\"), local(\"STIXTwoMath-Regular\"), url(\"" + href + "\") format(\"woff2\"); font-display: swap; }")
+    let root = _site-root() + "assets/fonts/"
+    // "SE Math": STIX Two Math, except for the calligraphic letters (script blocks, letterlike script capitals, variation selectors), taken from the New Computer Modern Math subset
+    let cal-range = "U+1D49C-1D503, U+210A-210B, U+2110, U+2112, U+211B, U+212C, U+212F-2131, U+2133-2134, U+FE00-FE01"
+    el("style", "@font-face { font-family: \"STIX Two Math\"; src: local(\"STIX Two Math\"), local(\"STIXTwoMath-Regular\"), url(\"" + root + "STIXTwoMath-Regular.woff2\") format(\"woff2\"); font-display: swap; }\n"
+      + "@font-face { font-family: \"SE Math\"; src: local(\"STIX Two Math\"), local(\"STIXTwoMath-Regular\"), url(\"" + root + "STIXTwoMath-Regular.woff2\") format(\"woff2\"); font-display: swap; }\n"
+      + "@font-face { font-family: \"SE Math\"; src: url(\"" + root + "SECalligraphic-Regular.woff2?v=2\") format(\"woff2\"); unicode-range: " + cal-range + "; font-display: swap; }")
   }
 }
 

@@ -5,3 +5,4 @@ StructuralVibration = "85cedecc-ec67-4717-8ef3-ce3f1b8dc459"
 
 [sources]
 SourceEstimation = {path = ".."}
+StructuralVibration = {path = "/Users/maucejo/Documents/01_Recherche/04_Projets/Codes/Julia/StructuralVibration"}

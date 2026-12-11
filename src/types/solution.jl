@@ -10,13 +10,8 @@ Result of [`solve`](@ref). See [`posterior_std`](@ref), [`posterior_covariance`]
 - `iterations` - `Int`: number of iterations of the outer loop
 - `converged` - `Bool`: whether the stopping criterion was met
 - `history` - `Vector{Float64}`: stopping criterion (relative `ℓ1` variation of `u`) at each iteration
-- `precision` - `Nothing`, `Hermitian`, `SparseMatrixCSC` or `Vector{<:Hermitian}`: posterior
-  precision `Q = τn (Hᴴ H + Lᴴ D L)` of `vec(u)` when `solve(...; precision = true)` — dense for
-  a dense operator, sparse for an assembled space–frequency problem, one `nu × nu` block per
-  sample for independent or block-diagonal samples, `nothing` otherwise
-- `posterior` - `Nothing`, `Posterior` or `SamplewisePosterior`: posterior model (factorization
-  of the precision) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref) and
-  [`posterior_samples`](@ref)
+- `precision` - `Nothing`, `Hermitian`, `SparseMatrixCSC` or `Vector{<:Hermitian}`: posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of `vec(u)` when `solve(...; precision = true)` — dense for a dense operator, sparse for an assembled space–frequency problem, one `nu × nu` block per sample for independent or block-diagonal samples, `nothing` otherwise
+- `posterior` - `Nothing`, `Posterior` or `SamplewisePosterior`: posterior model (factorization of the precision) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref) and [`posterior_samples`](@ref)
 """
 struct InverseSolution{U, L, H<:NamedTuple, Q, P}
     u::U

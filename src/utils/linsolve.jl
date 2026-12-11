@@ -7,10 +7,10 @@
 # and, for the posterior covariance, to the inverse of the same matrix. The structure of H (dense / block-diagonal), the regime of the problem and the smoothing operator L are exploited through dispatch:
 #
 #   regime                    L                   system factorized
-#   nm ≥ nu (over/square)     any                 normal equations           nu × nu
-#   nm < nu (under)           I                   Woodbury identity          nm × nm
-#   nm < nu (under)           square invertible   Woodbury on H̃ = H L⁻¹     nm × nm
-#   nm < nu (under)           rectangular         normal equations           nu × nu
+#   ny ≥ nu (over/square)     any                 normal equations           nu × nu
+#   ny < nu (under)           I                   Woodbury identity          ny × ny
+#   ny < nu (under)           square invertible   Woodbury on H̃ = H L⁻¹     ny × ny
+#   ny < nu (under)           rectangular         normal equations           nu × nu
 #                                                 (Lᴴ D L singular: no Woodbury)
 #
 # Woodbury identity (D invertible):
@@ -18,7 +18,7 @@
 #     (Hᴴ H + D)⁻¹ Hᴴ y = D⁻¹ Hᴴ (I + H D⁻¹ Hᴴ)⁻¹ y
 # and, for L square invertible, (Hᴴ H + Lᴴ D L)⁻¹ = L⁻¹ (H̃ᴴ H̃ + D)⁻¹ L⁻ᴴ.
 """
-Cache of the quantities reused across iterations for a dense operator. The type of `HtH` (`Hᴴ H`) encodes the regime: a matrix when `nm ≥ nu` (over-determined or square problem), `nothing` when `nm < nu` (under-determined problem, `Hᴴ H` is not needed).
+Cache of the quantities reused across iterations for a dense operator. The type of `HtH` (`Hᴴ H`) encodes the regime: a matrix when `ny ≥ nu` (over-determined or square problem), `nothing` when `ny < nu` (under-determined problem, `Hᴴ H` is not needed).
 """
 struct DenseCache{T, M<:AbstractMatrix{T}, G<:Union{Matrix{T},Nothing}}
     H::M
@@ -30,12 +30,12 @@ struct DenseCache{T, M<:AbstractMatrix{T}, G<:Union{Matrix{T},Nothing}}
 end
 
 """
-Over-determined or square problem (`nm ≥ nu`).
+Over-determined or square problem (`ny ≥ nu`).
 """
 const Overdetermined = DenseCache{<:Any, <:Any, <:Matrix}
 
 """
-Under-determined problem (`nm < nu`).
+Under-determined problem (`ny < nu`).
 """
 const Underdetermined = DenseCache{<:Any, <:Any, Nothing}
 
@@ -215,24 +215,59 @@ end
 from_standard_form!(x, ::SmoothingOperator, nu) = x
 from_standard_form!(x, S::InvertibleSmoothing, nu) = (ldiv!(S.F, reshape(x, nu, :)); x)
 
+# Factorization fallback --------------------------------------------------------------------------
+#
+# The system matrices are Hermitian positive definite in exact arithmetic, but rounding errors can make them numerically indefinite when the weights span many orders of magnitude, e.g. Lᴴ D L with the element-wise precisions of an ARD prior (up to 1/b = 1e18 for irrelevant components) and L ≠ I. The Cholesky factorization is then replaced by a symmetric indefinite (Bunch–Kaufman) factorization for dense matrices, then LU with partial pivoting if needed, a sparse LU (UMFPACK) for sparse ones. The iterations can then go on, but the posterior quantities are not available (see `posterior_cholesky`).
+
+# x ← A⁻¹ x for a dense Hermitian A, overwritten by the factorization. On failure, `assemble!` rebuilds A (overwritten by `cholesky!`) before the fallback.
+function hermitian_ldiv!(A, x, assemble!)
+    F = cholesky!(Hermitian(A); check = false)
+    issuccess(F) && return ldiv!(F, x)
+    assemble!(A)
+    B = bunchkaufman!(Hermitian(A); check = false)
+    issuccess(B) && return ldiv!(B, x)
+    assemble!(A)
+    F = lu!(A; check = false)
+    issuccess(F) || error("the linear system is numerically singular (weights spanning too many orders of magnitude, e.g. an ARD prior with L ≠ I driving all the components of L u to zero)")
+    return ldiv!(F, x)
+end
+
+# Cholesky factorization of the posterior precision. No fallback here: a numerically indefinite A has a condition number of the order of 1/eps, and its inverse (posterior covariance) is dominated by rounding errors (e.g. negative variances), whatever the factorization.
+function posterior_cholesky(A)
+    F = cholesky(Hermitian(A); check = false)
+    issuccess(F) || error("the posterior precision is numerically indefinite (weights spanning too many orders of magnitude, e.g. an ARD prior with L ≠ I): the posterior quantities are not available, solve without `precision = true`")
+    return F
+end
+
+# A = Hᴴ H + Lᴴ diag(d) L
+function assemble_normal!(A, sys::NormalSystem, d)
+    copyto!(A, sys.G)
+    return add_weighted_gram!(A, sys.Lt, d)
+end
+
 # vec(U) of the solution, in sys.x
 function solve_system!(sys::NormalSystem, d)
-    copyto!(sys.A, sys.G)
-    add_weighted_gram!(sys.A, sys.Lt, d)
+    assemble_normal!(sys.A, sys, d)
     copyto!(sys.x, sys.c.Hty)
-    ldiv!(cholesky!(Hermitian(sys.A)), sys.x)
+    hermitian_ldiv!(sys.A, sys.x, A -> assemble_normal!(A, sys, d))
     return sys.x
 end
 
-function solve_system!(sys::WoodburySystem, d)
-    K, KD, A = sys.K, sys.KD, sys.A
-    KD .= K ./ transpose(d)                                    # K D⁻¹
-    mul!(A, KD, K')                                            # K D⁻¹ Kᴴ
+# A = I + K D⁻¹ Kᴴ (KD = K D⁻¹ already computed)
+function assemble_woodbury!(A, KD, K)
+    mul!(A, KD, K')
     for i in axes(A, 1)
         A[i, i] += 1
     end
+    return A
+end
+
+function solve_system!(sys::WoodburySystem, d)
+    K, KD = sys.K, sys.KD
+    KD .= K ./ transpose(d)                                    # K D⁻¹
+    assemble_woodbury!(sys.A, KD, K)                           # I + K D⁻¹ Kᴴ
     copyto!(sys.b, sys.c.y)
-    ldiv!(cholesky!(Hermitian(A)), sys.b)                     # (I + K D⁻¹ Kᴴ)⁻¹ y
+    hermitian_ldiv!(sys.A, sys.b, A -> assemble_woodbury!(A, KD, K))  # (I + K D⁻¹ Kᴴ)⁻¹ y
     mul!(sys.x, KD', sys.b)                                    # D⁻¹ Kᴴ (…)⁻¹ y
     return from_standard_form!(sys.x, sys.S, sys.c.nu)
 end

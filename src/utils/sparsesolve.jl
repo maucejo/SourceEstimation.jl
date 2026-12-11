@@ -1,7 +1,7 @@
 # Sparse operators -------------------------------------------------------------------------
 #
 # Assembled problems with a sparse forward operator, e.g. a vectorized space–frequency
-# problem (block-diagonal H of size (nm·nf) × (nu·nf)) whose frequencies are coupled by the
+# problem (block-diagonal H of size (ny·nf) × (nu·nf)) whose frequencies are coupled by the
 # regularization. The weighted Tikhonov systems (Hᴴ H + Lᴴ D L) u = Hᴴ y stay sparse and are
 # solved with sparse Cholesky factorizations (CHOLMOD); the symbolic analysis is computed at
 # the first solve and reused at the following iterations (same sparsity pattern).
@@ -81,14 +81,14 @@ end
 linear_system(c::SparseCache{T}, S::SmoothingOperator) where {T} =
     SparseSystem(c, S, Ref{Any}(nothing), Vector{T}(undef, size(c.H, 2)), Vector{T}(undef, size(c.H, 1)))
 
-# Numeric factorization, reusing the symbolic analysis of the first call
+# Numeric factorization, reusing the symbolic analysis of the first call; sparse LU when A is numerically indefinite (see `hermitian_ldiv!`)
 function sparse_factor!(sys::SparseSystem, A)
     if sys.F[] === nothing
-        sys.F[] = cholesky(Hermitian(A))
+        sys.F[] = cholesky(Hermitian(A); check = false)
     else
-        cholesky!(sys.F[], Hermitian(A))
+        cholesky!(sys.F[], Hermitian(A); check = false)
     end
-    return sys.F[]
+    return issuccess(sys.F[]) ? sys.F[] : lu(A)
 end
 
 function weighted_solve!(U, sys::SparseSystem, D::AbstractMatrix{<:Real})

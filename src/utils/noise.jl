@@ -10,10 +10,10 @@ Diagonal of the known noise covariance `R`, with the layout of the data.
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector{<:Real}` or
   `AbstractMatrix{<:Real}`: noise covariance — not provided, `σ²I`, variances of all the
   data (vector of length `length(y)`, matrix of the size of `y`, or diagonal matrix
-  `length(y) × length(y)`), or, for matrix data `y` (`nm × ns`), variances of the `nm`
-  measurement points common to all the samples (vector of length `nm`, `Diagonal` or diagonal
-  matrix `nm × nm`). A matrix of the size of `y` is always read as the variances of all the
-  data (use a vector or a `Diagonal` for per-point variances when `nm = ns`)
+  `length(y) × length(y)`), or, for matrix data `y` (`ny × ns`), variances of the `ny`
+  measurement points common to all the samples (vector of length `ny`, `Diagonal` or diagonal
+  matrix `ny × ny`). A matrix of the size of `y` is always read as the variances of all the
+  data (use a vector or a `Diagonal` for per-point variances when `ny = ns`)
 - `y` - `AbstractVecOrMat`: measured data
 
 **Outputs**

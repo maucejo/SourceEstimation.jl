@@ -74,14 +74,14 @@ sol.u, sol.λ, sol.hyper                             # reconstructed field, para
   [
     - *Problems* -- `InverseProblem` for single-frequency, space–frequency, space–time and assembled (sparse) problems, real or complex, with a known diagonal noise covariance.
 
-    - *Regularization terms* -- `Lq`, `Lpq`, `Groups`, finite-difference operators `diff_operator`, `space_sample_operator`, `sample_rows`.
+    - *Regularization terms* -- `Lq`, `Lpq`, `ARD`, `Groups`, finite-difference operators `diff_operator`, `space_sample_operator`, `sample_rows`.
 
     - *Formulations* -- `Additive`, `Multiplicative`, `Bayesian` (with `Estimated()` or `Fixed()` hyperparameters).
 
     - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `Heuristic`, `LambdaMax`.
   ],
   [
-    - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization), `ElementWise` (relevance vector regression).
+    - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization); `Bayesian(ARD())` gives the relevance vector regression.
 
     - *Uncertainty* -- `posterior_std`, `posterior_covariance`, `posterior_samples`, `credible_interval`.
 
@@ -103,7 +103,7 @@ xm, xr = grid(40), grid(31)                    # sensors and reconstruction poin
 ϕm, ϕr = modeshape(beam, kn, xm), modeshape(beam, kn, xr)
 
 f0 = (ωn[5] + ωn[6]) / 4π                      # between the 5th and 6th modes (Hz)
-prob_frf = ModalFRFProblem(ωn, 0.01, f0:f0, ϕm, ϕr)
+prob_frf = ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕr)
 H = SV.solve(prob_frf; type = :acc, progress = false).u[:, :, 1];   # accelerance (40 × 31)
 
 uref = zeros(ComplexF64, 31); uref[9] = 1      # unit point force
@@ -157,7 +157,7 @@ for (name, role) in [("LinearAlgebra", "dense factorizations, SVD"),
     push!(rows, (Code(name), pkgver(name), role))
 end
 push!(rows, (Code("CairoMakie"), pkgver("CairoMakie"), "figures of this documentation"))
-typst_table(["Package", "Version", "Used for"], rows)
+typst_table(["Package", "Version", "Used for"], rows, align = left)
 ```
 
 == How to cite

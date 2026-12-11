@@ -25,7 +25,7 @@ The methods implemented in SourceEstimation.jl have been developed and published
   [Generalized multiplicative regularization], [`Multiplicative`], [@Aucejo2021],
   [L-curve, GCV, Bayesian estimator], [`LCurve`, `GCV`, `BayesEstimator`], [@Hansen1993 @Golub1979 @Pereira2015],
   [$lambda_"max"$ initialization], [`LambdaMax`], [@Kim2007],
-  [Relevance vector regression], [`ElementWise`], [@Tipping2001],
+  [Relevance vector regression], [`Bayesian(ARD())`], [@Tipping2001],
   [Perturbation–optimization sampling], [`posterior_samples`], [@Orieux2012 @Papandreou2010],
   [Trueness, precision and accuracy], [`relative_error`, `precision_metric`, `accuracy_metric`], [@ISO5725 @VIM2012],
 )

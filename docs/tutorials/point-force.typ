@@ -59,7 +59,7 @@ computed by `ModalFRFProblem` with a modal damping ratio $xi = 1 %$. We excite t
 f0 = (ωn[5] + ωn[6]) / 4π  # excitation frequency (Hz)
 @printf "Excitation frequency: %.0f Hz\n" f0
 
-prob_frf = ModalFRFProblem(ωn, 0.01, f0:f0, ϕm, ϕu)
+prob_frf = ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu)
 H = SV.solve(prob_frf; type = :acc, progress = false).u[:, :, 1]; # 40 × 31
 ```
 
@@ -101,7 +101,7 @@ This behavior is consistent with the identification of a spatially localized poi
 
 = Tikhonov regularization
 
-The additive formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair R(bold(u))$. With `Lq(2.0)`, $R(bold(u)) = norm(bold(u))_2^2$, this problem is known as the Tikhonov regularization. Here, the regularization parameter $lambda$ is selected automatically by one of the three rules: the L-curve, generalized cross-validation (GCV) or the Bayesian estimator.
+The additive formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair cal(R)(bold(u))$. With `Lq(2.0)`, $cal(R)(bold(u)) = norm(bold(u))_2^2$, this problem is known as the Tikhonov regularization. Here, the regularization parameter $lambda$ is selected automatically by one of the three rules: the L-curve, generalized cross-validation (GCV) or the Bayesian estimator.
 
 ```julia
 rules = (LCurve(), GCV(), BayesEstimator())
@@ -149,7 +149,7 @@ axislegend(ax, position = :rt)
 fig
 ```
 
-The *multiplicative* formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 dot R(bold(u))$. Here, the regularization parameter is updated automatically at each iteration, so that nothing has to be tuned. The *Bayesian* formulation goes further and estimates the noise precision $tau_n$, the prior precision $tau_s$ and the shape parameter $q$ of the prior from the data:
+The *multiplicative* formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u))$. Here, the regularization parameter is updated automatically at each iteration, so that nothing has to be tuned. The *Bayesian* formulation goes further and estimates the noise precision $tau_n$, the prior precision $tau_s$ and the shape parameter $q$ of the prior from the data:
 
 ```julia
 bayes = last(sols[end])

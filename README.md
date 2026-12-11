@@ -47,7 +47,7 @@ The package provides the following features:
         - Multi-Parameter Multiplicative Regularization (MPMR)
     - Bayesian regularization
         - Optimal Bayesian regularization (hierarchical model)
-        - Element-wise Bayesian regularization (Relevance Vector Regression)
+        - Element-wise Bayesian regularization: ARD prior (Relevance Vector Regression)
         - Estimated or fixed hyperparameters (noise precision, prior precision, prior shape)
 
 - **Regularization parameter choice rules**

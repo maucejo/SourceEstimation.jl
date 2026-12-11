@@ -168,7 +168,7 @@ end
 """
     lambda_max(cache)
 
-Value `‖2 Hᴴ y‖∞` used by [`LambdaMax`](@ref) and by the element-wise algorithm (computed per sample for a block-diagonal operator).
+Value `‖2 Hᴴ y‖∞` used by [`LambdaMax`](@ref) and by the element-wise algorithm of `Bayesian(ARD())` (computed per sample for a block-diagonal operator).
 
 **Inputs**
 - `cache` - `DenseCache` or `BlockCache`: linear cache of the whitened problem

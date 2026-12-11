@@ -32,9 +32,14 @@ struct Additive{R<:RegularizationTerm, P} <: Formulation
 end
 
 function Additive(prior::RegularizationTerm; λ = LCurve())
+    check_not_ard(prior)
     check_lambda(λ)
     return Additive(prior, λ)
 end
+
+# ARD priors only make sense in the Bayesian formulation
+check_not_ard(prior) = has_ard(prior) &&
+    throw(ArgumentError("ARD is a prior of the Bayesian formulation: use Bayesian(ARD(...))"))
 
 check_lambda(::ParameterChoice) = nothing
 check_lambda(rule::Union{Heuristic,LambdaMax}) =
@@ -70,9 +75,11 @@ struct Multiplicative{R<:RegularizationTerm, C<:Coupling} <: Formulation
     prior::R
 end
 
-Multiplicative(prior::RegularizationTerm; multiparameter::Bool = false) =
-    multiparameter ? Multiplicative{typeof(prior), ProductCoupling}(prior) :
-                     Multiplicative{typeof(prior), SumCoupling}(prior)
+function Multiplicative(prior::RegularizationTerm; multiparameter::Bool = false)
+    check_not_ard(prior)
+    return multiparameter ? Multiplicative{typeof(prior), ProductCoupling}(prior) :
+                            Multiplicative{typeof(prior), SumCoupling}(prior)
+end
 
 # Bayesian ------------------------------------------------------------------------
 
@@ -91,7 +98,7 @@ Keeps the shape parameters `q_g` of the [`Bayesian`](@ref) formulation at the va
 struct Fixed end
 
 """
-    Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.05, 2.0))
+    Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.01, 2.0))
 
 Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`: noise covariance given to [`solve`](@ref)) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
 
@@ -99,12 +106,14 @@ Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`:
 
 Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
 
+With an [`ARD`](@ref) prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
+
 **Inputs**
-- `prior` - `RegularizationTerm`: `Lq` terms (possibly in `Groups`) giving the initial shapes `q_g` and the smoothing operators
+- `prior` - `RegularizationTerm`: `Lq` terms (possibly in `Groups`) giving the initial shapes `q_g` and the smoothing operators, or `ARD` terms (possibly in `Groups`, not mixed with `Lq` terms)
 - `τn` - `Real` or `Estimated`: noise precision. `τn = 1` means that `R` is the exact noise covariance. By default, `τn = 1` when `R` is given to `solve`, estimated otherwise
-- `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group)
-- `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior`
-- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters
+- `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group); `Estimated()` only for an `ARD` prior
+- `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior` (`Lq` terms)
+- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms)
 
 **Outputs**
 - `f` - `Bayesian`: formulation, to be passed to [`solve`](@ref)
@@ -122,9 +131,20 @@ function Bayesian(prior::RegularizationTerm; τn = nothing, τs = Estimated(),
     τn isa AbstractVector && throw(ArgumentError("τn must be `Estimated()` or a positive number"))
     check_precision(τn)
     check_precision(τs)
+    check_ard(prior, τs)
     lb, ub = shape_bounds
     0 < lb < ub || throw(ArgumentError("invalid shape bounds $shape_bounds"))
     return Bayesian(prior, τn, τs, q, (Float64(lb), Float64(ub)))
+end
+
+# An ARD prior is not mixed with other terms and estimates its element-wise precisions
+function check_ard(prior, τs)
+    has_ard(prior) || return nothing
+    prior isa ARDPrior ||
+        throw(ArgumentError("ARD terms cannot be mixed with other terms in Groups"))
+    τs isa Estimated ||
+        throw(ArgumentError("the ARD prior estimates its element-wise precisions: use τs = Estimated()"))
+    return nothing
 end
 
 check_precision(::Estimated) = nothing

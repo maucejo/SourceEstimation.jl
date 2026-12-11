@@ -50,10 +50,10 @@ Linear inverse problem `y = H u + n`. The layout of the unknown depends on the t
 
 | `H`                                   | `y`                 | unknown `u`             | use case        |
 |:--------------------------------------|:--------------------|:------------------------|:----------------|
-| `AbstractMatrix` (`nm × nu`)          | `AbstractVector`    | vector (`nu`)           | one frequency   |
-| `AbstractVector` of `nm × nu` matrices| `AbstractMatrix` (`nm × nf`) | matrix `nu × nf` | space–frequency |
-| `AbstractArray{T,3}` (`nm × nu × nf`) | `AbstractMatrix` (`nm × nf`) | matrix `nu × nf` | space–frequency |
-| `AbstractMatrix` (`nm·nt × nu·nt`)    | `AbstractMatrix` (`nm × nt`) | matrix `nu × nt` | space–time      |
+| `AbstractMatrix` (`ny × nu`)          | `AbstractVector`    | vector (`nu`)           | one frequency   |
+| `AbstractVector` of `ny × nu` matrices| `AbstractMatrix` (`ny × nf`) | matrix `nu × nf` | space–frequency |
+| `AbstractArray{T,3}` (`ny × nu × nf`) | `AbstractMatrix` (`ny × nf`) | matrix `nu × nf` | space–frequency |
+| `AbstractMatrix` (`ny·nt × nu·nt`)    | `AbstractMatrix` (`ny × nt`) | matrix `nu × nt` | space–time      |
 | `AbstractSparseMatrix`                | `AbstractVector` or `AbstractMatrix` | as above | assembled problem (e.g. vectorized space–frequency problem with coupled frequencies) |
 
 Rows of the unknown always correspond to reconstruction points, so that [`Groups`](@ref), smoothing operators and mixed norms [`Lpq`](@ref) have the same meaning whatever the domain.
@@ -84,9 +84,9 @@ end
 
 function InverseProblem(H::AbstractVector{<:AbstractMatrix}, y::AbstractMatrix)
     length(H) == size(y, 2) || throw(DimensionMismatch("$(length(H)) transfer matrices for $(size(y, 2)) samples"))
-    nm, nu = size(first(H))
-    all(h -> size(h) == (nm, nu), H) || throw(DimensionMismatch("all transfer matrices must have the same size"))
-    nm == size(y, 1) || throw(DimensionMismatch("transfer matrices have $nm rows but y has $(size(y, 1))"))
+    ny, nu = size(first(H))
+    all(h -> size(h) == (ny, nu), H) || throw(DimensionMismatch("all transfer matrices must have the same size"))
+    ny == size(y, 1) || throw(DimensionMismatch("transfer matrices have $ny rows but y has $(size(y, 1))"))
     return InverseProblem(BlockDiagonalOperator(collect(H)), y)
 end
 
