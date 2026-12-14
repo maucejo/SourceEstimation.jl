@@ -25,6 +25,12 @@ Transient excitations (impacts, shocks, transient loads) are naturally described
   badge(color: julia.purple)[Lpq],
 )
 
+#tutorial-info(
+  learn: [how to build the convolution model of a transient problem and reconstruct the forces with mixed norms over space and time.],
+  prerequisites: [the #link("space-frequency.html")[Space–frequency problems] tutorial.],
+  duration: [about 10 minutes.],
+)
+
 = The convolution model
 
 With $n_t$ time steps $t_k = (k-1) Delta t$, the displacement measured by sensor $i$ reads:

@@ -5,35 +5,38 @@
 #set document(title: [Algorithms])
 #metadata((description: "Iteratively reweighted algorithm, resolution strategies and linear solvers of SourceEstimation.jl.")) <website-metadata>
 
-#set math.equation(numbering: "(1)")
+#set math.equation(numbering: n => numbering("(1)", n), supplement: "Eq.")
 
 #title()
 
-All the formulations of SourceEstimation.jl lead to the same computational kernel: a sequence of weighted Tikhonov problems. The data may be real or complex: with the notations of the #link("inverse-problems.html")[first page] ($A^H$ is the transpose for real data, the conjugate transpose for complex data), all the formulas below hold in both cases. This page describes the iteratively reweighted algorithm, the resolution strategies of space–frequency and space–time problems, and the linear solvers.
+All the formulations of `SourceEstimation.jl` lead to the same computational kernel: a sequence of weighted Tikhonov problems. The data may be real or complex. With the notations of the #link("inverse-problems.html")[first page], where $bold(A)^sf(H)$ is the transpose for real data and the conjugate transpose for complex data, all the formulas below hold in both cases. This page describes the iteratively reweighted algorithm, the resolution strategies of space–frequency and space–time problems, and the linear solvers.
 
 = Iteratively reweighted algorithm
 
-The IR algorithm (`IR()`) is derived from the direct application of the first-order optimality condition of the regularized problem @Aucejo2019c @Aucejo2020b. It is the algorithm of the additive and multiplicative formulations, and the $u$-step of the Bayesian MAP.
+The IR algorithm (`IR()`) is derived from the direct application of the first-order optimality condition of the regularized problem @Aucejo2019c @Aucejo2020b. It is the algorithm of the additive and multiplicative formulations, and the $bold(u)$-step of the Bayesian MAP.
 
 == Fixed point
 
-At iteration $k + 1$, with $V = L U^((k))$:
+At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
 
-+ compute the local weights $W$ and the penalties $P_g = R_g (V_g)$ of the groups;
++ compute the local weights $bold(W)$ and the penalties $P_g = R_g (bold(V)_g)$ of the groups;
 + update the regularization parameter(s) — fixed, chosen by a rule, adaptive ($alpha$ or $alpha_g$ of the #link("regularization.html")[multiplicative formulations]) or given by the hyperparameters of the #link("bayesian.html")[Bayesian model];
-+ solve the weighted Tikhonov problem
-  $ (H^H H + L^H D L) u = H^H y, quad D = lambda W. $ <eq-ir>
++ solve the weighted Tikhonov problem:
+  $
+  (bold(H)^sf(H) + bold(L)^sf(H) bold(D) bold(L)) bold(u) = bold(H)^sf(H) bold(y), quad bold(D) = "diag"(lambda_1 bold(W)_1, dots, lambda_G bold(W)_G),
+  $ <eq-ir>
+  where $bold(L)$ is the global operator assembled from the operators $bold(L)_g$ of the groups, $bold(W)_g$ are the weights of group $g$ and $lambda_g$ is its regularization parameter ($lambda_g$ for the additive formulation, $alpha$ or $alpha_g$ for the multiplicative ones, $tau_(s,g) slash tau_n$ for the Bayesian model). With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
 
-The iterations stop when the relative variation $norm(U^((k+1)) - U^((k)))_1 slash norm(U^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default). The initial solution is a Tikhonov solution whose parameter is given by `init`: `Heuristic()` by default for the multiplicative formulations, the parameter (or its choice rule) of the formulation for the additive one.
+The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default). The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
 
 == Weights from the optimality condition
 
 The weights are such that $partial R slash partial v_(i j)^* = W_(i j) v_(i j)$, where $partial slash partial v^*$ is the Wirtinger derivative for complex data and half the ordinary derivative for real data (see the #link("inverse-problems.html")[notations]). This turns the non-quadratic penalty into a sequence of quadratic ones, with the same (real, positive) weights in both cases:
 
-$ "Lq": W_i = q/2 max(epsilon, |v_i|)^(q-2), $
-$ "Lpq": W_(i j) = q/2 max(epsilon^p, S_i)^(q slash p - 1) max(epsilon, |v_(i j)|)^(p - 2), quad S_i = sum_j |v_(i j)|^p. $
+$ ell_q: W_i = q/2 space.hair max(epsilon, abs(v_i))^(q-2), $
+$ ell_(p q): W_(i j) = q/2 space.hair max(epsilon^p, S_i)^(q slash p - 1) dot.c max(epsilon, abs(v_(i j)))^(p - 2), quad S_i = sum_j abs(v_(i j))^p. $
 
-The damping $epsilon$ avoids divisions by zero for $q < 2$; it is set once and for all to the 5 % quantile of $|L U^((0))|$, per group. For quadratic terms, $W = 1$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
+The damping $epsilon$ avoids divisions by zero for $q < 2$; it is set once and for all to the 5 % quantile of $abs(bold(L u)^((0)))$, per group. For quadratic terms, $bold(W) = bold(I)$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
 
 = Resolution strategies
 
@@ -44,12 +47,12 @@ The rows of the unknown are the points and the columns the samples. The strategy
   align: left,
   table.header([*Case*], [*Strategy*], [*Resolution*]),
   [space–frequency, `Lq` only], [per sample], [one independent problem per frequency, in parallel (own $alpha$, $lambda$ and convergence)],
-  [space–frequency, `Lpq` without `Lc`], [joint (blocks)], [common weights and parameter, but $H^H H + D$ block-diagonal: frequency-by-frequency solves in parallel],
-  [space–time (dense), without `Lc`], [joint (dense)], [dense system of size $n_u n_t$, operator $I times.o L$],
-  [`Lpq` with `Lc`], [assembled], [automatically vectorized problem (sparse block-diagonal $H$, operator $L_c times.o L$), sparse Cholesky],
+  [space–frequency, `Lpq` without `Lc`], [joint (blocks)], [common weights and parameter, but $bold(H)^sf(H) bold(H) + bold(D)$ block-diagonal: frequency-by-frequency solves in parallel],
+  [space–time (dense), without `Lc`], [joint (dense)], [dense system of size $n_u n_t$, operator $bold(I) times.o bold(L)$],
+  [`Lpq` with `Lc`], [assembled], [automatically vectorized problem (sparse block-diagonal $H$, operator $bold(L_c) times.o bold(L)$), sparse Cholesky],
 )
 
-Without `Lc`, the block-diagonal structure is always exploited and the frequencies are only coupled through the weights. With `Lc`, the term $L^H D L$ links neighbouring frequencies (block-tridiagonal system for a 3-point operator) and the problem is solved as a whole with a sparse factorization.
+Without `Lc`, the block-diagonal structure is always exploited and the frequencies are only coupled through the weights. With `Lc`, the term $bold(L)^sf(H) bold(D) bold(L)$ links neighboring frequencies (block-tridiagonal system for a 3-point operator) and the problem is solved as a whole with a sparse factorization.
 
 = Linear systems
 
@@ -60,19 +63,32 @@ The regime of the problem is a type parameter of the solver cache, and the metho
 #table(
   columns: (auto, auto, 1fr, auto),
   align: left,
-  table.header([*Regime*], [*`L`*], [*Method*], [*System size*]),
+  table.header([*Regime*], [*$bold(L)$*], [*Method*], [*System size*]),
   [$n_y >= n_u$], [any], [normal equations @eq-ir], [$n_u$],
-  [$n_y < n_u$], [$I$], [Woodbury identity], [$n_y$],
+  [$n_y < n_u$], [$bold(I)$], [Woodbury identity], [$n_y$],
   [$n_y < n_u$], [square, invertible], [Woodbury on $tilde(H) = H L^(-1)$], [$n_y$],
-  [$n_y < n_u$], [rectangular], [normal equations ($L^H D L$ singular)], [$n_u$],
+  [$n_y < n_u$], [rectangular], [normal equations ($bold(L)^sf(H) bold(D) bold(L)$ singular)], [$n_u$],
 )
 
-In the underdetermined regime, the push-through and Woodbury identities replace the $n_u times n_u$ system by an $n_y times n_y$ one:
+In the underdetermined regime, the $n_u times n_u$ system is replaced by an $n_y times n_y$ one. The solution of the weighted Tikhonov problem is computed with the push-through identity
 
-$ (H^H H + D)^(-1) H^H y = D^(-1) H^H (I + H D^(-1) H^H)^(-1) y, $
-$ (H^H H + L^H D L)^(-1) = L^(-1) (tilde(H)^H tilde(H) + D)^(-1) L^(-H). $
+$
+(bold(H)^sf(H) bold(H) + bold(D))^(-1) bold(H)^sf(H) bold(y) = bold(D)^(-1) bold(H)^sf(H) (bold(I) + bold(H) bold(D)^(-1) bold(H)^sf(H))^(-1) bold(y),
+$
 
-For sparse operators (assembled problems), CHOLMOD is used and the symbolic analysis is reused from one iteration to the next. No inverse is ever formed explicitly: $A^(-1)$ is always applied through a factorization.
+which only holds for a right-hand side of the form $bold(H)^sf(H) bold(y)$. The posterior quantities require $bold(A)^(-1)$ applied to arbitrary right-hand sides (columns of the identity for the covariances, perturbations for the samples), given by the Woodbury identity
+
+$
+(bold(H)^sf(H) bold(H) + bold(D))^(-1) = bold(D)^(-1) - bold(D)^(-1) bold(H)^sf(H) (bold(I) + bold(H) bold(D)^(-1) bold(H)^sf(H))^(-1) bold(H) bold(D)^(-1).
+$
+
+Both identities share the factorization of the Hermitian positive definite matrix $bold(I) + bold(H) bold(D)^(-1) bold(H)^sf(H)$, of size $n_y$. They assume an identity smoothing operator. For a square invertible $bold(L)$, the change of variable $bold(v) = bold(L u)$ gives the standard form $tilde(bold(H)) = bold(H) bold(L)^(-1)$, to which they apply:
+
+$
+(bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D) bold(L))^(-1) = bold(L)^(-1) (tilde(bold(H))^sf(H) tilde(bold(H)) + bold(D))^(-1) bold(L)^(-sf(H)).
+$
+
+For sparse operators (assembled problems), CHOLMOD is used and the symbolic analysis is reused from one iteration to the next. No inverse is ever formed explicitly: $bold(A)^(-1)$ is always applied through a factorization.
 
 == Spectral decompositions
 

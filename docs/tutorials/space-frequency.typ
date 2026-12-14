@@ -25,6 +25,12 @@ Most experimental identifications are broadband: the sources are reconstructed o
   badge(color: julia.green)[Multithreading],
 )
 
+#tutorial-info(
+  learn: [how to set up a broadband problem, solve it frequency by frequency, and couple the frequencies with mixed norms and operators along the frequencies.],
+  prerequisites: [the #link("point-force.html")[Localizing a point force] tutorial.],
+  duration: [about 15 minutes.],
+)
+
 = Building a space–frequency problem
 
 A space–frequency problem is defined by one FRF matrix per frequency and a response matrix `Y` of size `ny × nf` (one column per frequency). The unknown is then a `nu × nf` matrix: rows are points, columns are frequencies. The FRFs of the steel beam of the previous tutorials are computed by `StructuralVibration.jl` over the whole band, which returns a 3D array `ny × nu × nf`.
@@ -39,7 +45,7 @@ xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 
 freqs = range(50, 2000, length = 60) # Hz
-FRF = SV.solve(ModalFRFProblem(ωn, 0.01, freqs, ϕm, ϕu); type = :acc, progress = false).u
+FRF = SV.solve(ModalFRFProblem(ωn, 0.01, freqs, ϕm, ϕu); quantity = SV.Acceleration(), progress = false).u
 size(FRF)
 ```
 

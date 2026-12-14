@@ -26,6 +26,12 @@ Real structures are often excited by sources of different natures: a localized f
   badge(color: julia.red)[diff_operator],
 )
 
+#tutorial-info(
+  learn: [how to reconstruct localized and distributed sources together with region-wise priors (`Groups`), one regularization parameter per group and smoothing operators.],
+  prerequisites: [the #link("point-force.html")[Localizing a point force] tutorial.],
+  duration: [about 15 minutes.],
+)
+
 = A mixed excitation
 
 We keep the steel beam of the #link("point-force.html")[previous tutorial] (data generated with `StructuralVibration.jl`) and apply both a point force at the 6#super[th] reconstruction point and a half-sine distributed load on the right part of the beam.
@@ -39,7 +45,7 @@ beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 f0 = (ωn[5] + ωn[6]) / 4π
-H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
+H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); quantity = SV.Acceleration(), progress = false).u[:, :, 1];
 
 region = 17:29 # rows of the distributed load
 others = setdiff(1:31, region) # rest of the beam

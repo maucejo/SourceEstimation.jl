@@ -26,6 +26,12 @@ This tutorial reconstructs a harmonic point force acting on a simply supported b
   badge(color: julia.purple)[Bayesian],
 )
 
+#tutorial-info(
+  learn: [how to reconstruct a point force from noisy frequency-domain measurements, how to assess the ill-posedness of the problem, and how to choose between the additive, multiplicative and Bayesian formulations.],
+  prerequisites: [the #link("../getting-started.html")[Getting started] page.],
+  duration: [about 20 minutes.],
+)
+
 = The forward model
 
 The synthetic data are generated with #link("https://maucejo.github.io/StructuralVibration.jl/")[StructuralVibration.jl], which provides the beam models, their modal bases, the transfer functions and the measurement noise. Both packages export a function named `solve`: StructuralVibration is therefore imported as `SV`, and its solver is called `SV.solve`.
@@ -53,14 +59,14 @@ The FRF matrix is the modal sum:
 
 $ H_(i j)(omega) = -omega^2 sum_(n=1)^N (phi_n (x_i) phi_n (x_j)) / (omega_n^2 - omega^2 + 2 i xi omega_n omega), $
 
-computed by `ModalFRFProblem` with a modal damping ratio $xi = 1 %$. We excite the beam between its 5#super[th] and 6#super[th] natural frequencies; `type = :acc` returns accelerances.
+computed by `ModalFRFProblem` with a modal damping ratio $xi = 1 %$. We excite the beam between its 5#super[th] and 6#super[th] natural frequencies; `quantity = SV.Acceleration()` returns accelerances.
 
 ```julia
 f0 = (ωn[5] + ωn[6]) / 4π  # excitation frequency (Hz)
 @printf "Excitation frequency: %.0f Hz\n" f0
 
 prob_frf = ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu)
-H = SV.solve(prob_frf; type = :acc, progress = false).u[:, :, 1]; # 40 × 31
+H = SV.solve(prob_frf; quantity = SV.Acceleration(), progress = false).u[:, :, 1]; # 40 × 31
 ```
 
 The reference force is a unit point force at the 9#super[th] reconstruction point. The measurements are polluted by a complex Gaussian white noise with a signal-to-noise ratio of 26 dB, added by `agwn`.

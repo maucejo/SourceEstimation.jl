@@ -36,7 +36,7 @@ Real and complex (circular) data lead to different distributions:
   table.header([], [*Real data*], [*Complex data (circular)*]),
   [Likelihood], [$(tau_n slash 2 pi)^(N slash 2) exp(-tau_n norm(bold(r))^2 slash 2)$], [$(tau_n slash pi)^N exp(-tau_n norm(bold(r))^2)$],
   [Prior (per component)], [$prop exp(-(tau_s slash q) |bold(v)|^q)$], [$prop exp(-tau_s |bold(v)|^q)$],
-  [MAP in $u$], [$1/2 norm(bold(y) - bold(H u))_R^2 + sum_g lambda_g / q_g norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$], [$norm(bold(y) - bold(H u))_R^2 + sum_g lambda_g norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$],
+  [MAP in $bold(u)$], [$1/2 norm(bold(y) - bold(H u))_R^2 + sum_g lambda_g / q_g norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$], [$norm(bold(y) - bold(H u))_R^2 + sum_g lambda_g norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$],
 )
 
 with $bold(r) = bold(y) - bold(H u)$ and $lambda_g = tau_(s,g) slash tau_n$. For a fixed set of hyperparameters, the MAP estimate is thus an #link("regularization.html")[additive regularization] whose parameters are the ratios of the prior and noise precisions.
@@ -78,7 +78,7 @@ The shape parameters $q_g$ are obtained by a one-dimensional minimization of the
 
 $ M_g log Gamma(1/q_g) - M_g/q_g log(tau_s / q_g) - (M_g + a - 1) log q_g + b q_g + tau_s / q_g sum_i |v_i|^q_g. $
 
-Estimating $q$ lets the data decide between a sparse and a distributed reconstruction, which makes the method fully automatic. The weakly informative hyperpriors use $a = 1$ and a small $b$.
+Estimating $q_g$ lets the data decide between a sparse and a distributed reconstruction, which makes the method fully automatic. The weakly informative hyperpriors use $a = 1$ and a small $b$.
 
 == Estimated or fixed hyperparameters
 

@@ -31,6 +31,12 @@ The noise precision $tau_n$ scales the noise covariance `R`. With the Bayesian f
   badge(color: julia.red)[accuracy_metric],
 )
 
+#tutorial-info(
+  learn: [how to compute posterior standard deviations, samples and credible intervals of a reconstruction, and how to assess it with performance indicators.],
+  prerequisites: [the #link("groups.html")[Group regularization] tutorial.],
+  duration: [about 20 minutes.],
+)
+
 = Known noise covariance
 
 We reuse the mixed excitation of the #link("groups.html")[group regularization tutorial]. The noise added by `agwn` is Gaussian with a known variance, given by the helper `noise_variance` of the documentation (`σ² = mean(|y₀|²) / SNR`). It is passed to `solve` through the keyword `R`, which accepts `σ² * I`, a vector of variances, a `Diagonal` matrix, or one variance per measurement point for matrix data.
@@ -44,7 +50,7 @@ beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 f0 = (ωn[5] + ωn[6]) / 4π
-H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); type = :acc, progress = false).u[:, :, 1];
+H = SV.solve(ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕu); quantity = SV.Acceleration(), progress = false).u[:, :, 1];
 
 region, others = 17:29, setdiff(1:31, 17:29)
 uref = zeros(eltype(H), 31)
@@ -167,7 +173,7 @@ The same functions apply to space–frequency problems. For independent frequenc
 
 ```julia
 freqs = range(50, 2000, length = 40)
-FRF = SV.solve(ModalFRFProblem(ωn, 0.01, freqs, ϕm, ϕu); type = :acc, progress = false).u
+FRF = SV.solve(ModalFRFProblem(ωn, 0.01, freqs, ϕm, ϕu); quantity = SV.Acceleration(), progress = false).u
 Uref = zeros(ComplexF64, 31, length(freqs)); Uref[9, :] .= 1
 Y0 = reduce(hcat, [FRF[:, :, j] * Uref[:, j] for j in eachindex(freqs)])
 Y = agwn(Y0, 25)

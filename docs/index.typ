@@ -104,7 +104,7 @@ xm, xr = grid(40), grid(31)                    # sensors and reconstruction poin
 
 f0 = (ωn[5] + ωn[6]) / 4π                      # between the 5th and 6th modes (Hz)
 prob_frf = ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕr)
-H = SV.solve(prob_frf; type = :acc, progress = false).u[:, :, 1];   # accelerance (40 × 31)
+H = SV.solve(prob_frf; quantity = SV.Acceleration(), progress = false).u[:, :, 1];   # accelerance (40 × 31)
 
 uref = zeros(ComplexF64, 31); uref[9] = 1      # unit point force
 y = agwn(H * uref, 26)                         # noisy measurements

@@ -83,6 +83,18 @@
 #let badge(body, color: julia.blue) = html.elem("span", attrs: (class: "se-badge", style: "--se-icon: " + color + ";"))[#body]
 #let badges(..items) = _div("se-badges")[#items.pos().join()]
 
+// "In this tutorial" box, at the top of a tutorial: what is learned, prerequisites and duration (each item optional)
+#let tutorial-info(learn: none, prerequisites: none, duration: none, title: [In this tutorial]) = {
+  let items = ()
+  if learn != none { items.push([*You will learn* #learn]) }
+  if prerequisites != none { items.push([*Prerequisites*: #prerequisites]) }
+  if duration != none { items.push([*Duration*: #duration]) }
+  _div("se-info")[
+    #_div("se-info-title")[#title]
+    #_div("se-info-body")[#list(..items)]
+  ]
+}
+
 // Lead paragraph of a section
 #let lead(body) = html.elem("p", attrs: (class: "se-section-lead"))[#body]
 

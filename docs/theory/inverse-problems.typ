@@ -24,6 +24,7 @@ Depending on the problem, the data and the unknowns are *real* (time domain, sta
   [$bold(A)^sf(H)$], [transpose $bold(A)^top$], [conjugate transpose $(bold(A)^*)^top$],
   [$|x|$], [absolute value], [modulus],
   [$norm(bold(x))_2^2 = bold(x)^sf(H) bold(x)$], [$sum_i x_i^2$], [$sum_i |x_i|^2$],
+  [$(partial f) / (partial x^*)$], [$1/2 (partial f) / (partial x)$], [Wirtinger derivative $1/2 ((partial f) / (partial a) + i (partial f) / (partial b))$, with $x = a + i b$],
   [$cal(N)(bold(mu), bold(Sigma))$], [real Gaussian], [circular complex Gaussian],
 )
 
