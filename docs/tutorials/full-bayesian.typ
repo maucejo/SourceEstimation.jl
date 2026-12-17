@@ -331,7 +331,7 @@ end
 print(join(lines, "\n"))
 ```
 
-The posterior medians of the excitation field given by the two samplers are compared below, for the two point forces (left) and for the mixed excitation (right).
+The posterior medians of the excitation field given by the two samplers are compared below, for the two point forces (left) and for the mixed excitation (right); the table that follows gives the relative errors of these medians.
 
 ```julia
 #| fig-alt-text: "Real part of the posterior medians of the excitation field given by ModeApproximation and ScaleMixture, compared with the reference, for the two point forces (left) and for the mixed excitation (right)."
@@ -353,8 +353,7 @@ fig
 #| echo: false
 #| results: "typst"
 typst_table(["Excitation", "ModeApproximation()", "ScaleMixture()"],
-[(t, (@sprintf("%.1f %%", relative_error(ur, s)) for s in ss)...) for (t, ur, ss) in cases];
-caption = "Relative error of the posterior median")
+[(t, (@sprintf("%.1f %%", relative_error(ur, s)) for s in ss)...) for (t, ur, ss) in cases])
 ```
 
 On the two point forces, the two medians are almost identical. On the mixed excitation, the collapse of the shape of the distributed region makes the median of `ModeApproximation()` break the half-sine into isolated peaks, whereas that of `ScaleMixture()` follows the reference.

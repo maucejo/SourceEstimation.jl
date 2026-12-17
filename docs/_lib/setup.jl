@@ -87,21 +87,17 @@ struct Code
     s::String
 end
 
-"""Print a Typst table (for chunks with `results: "typst"`), with an optional caption (placed above the table)."""
-function typst_table(header, rows; align = "center", caption = nothing)
+"""Print a Typst table (for chunks with `results: "typst"`)."""
+function typst_table(header, rows; align = "center")
     esc(s) = replace(s, r"([\\#*_$@<>\[\]`~])" => s"\\\1")
     cell(x) = x isa Code ? "[`" * x.s * "`]" : "[" * esc(string(x)) * "]"
     io = IOBuffer()
     # Typst's HTML export ignores `align` on table cells: the alignment is applied by the CSS class se-table-<align>
-    print(io, "#html.elem(\"div\", attrs: (class: \"se-table se-table-", align, "\"))[")
-    isnothing(caption) || print(io, "#figure(")
-    print(io, (isnothing(caption) ? "#" : ""), "table(columns: ", length(header), ", align: ", align, ", ")
+    print(io, "#html.elem(\"div\", attrs: (class: \"se-table se-table-", align, "\"))[#table(columns: ", length(header), ", align: ", align, ", ")
     print(io, "table.header(", join(("[*" * h * "*]" for h in header), ", "), "), ")
     for r in rows
         print(io, join(cell.(r), ", "), ", ")
     end
-    print(io, ")")
-    isnothing(caption) || print(io, ", caption: [", esc(caption), "])")
-    print(io, "]")
+    print(io, ")]")
     print(String(take!(io)))   # a single output item: evaluated as one Typst snippet
 end
