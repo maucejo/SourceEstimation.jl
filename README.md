@@ -62,7 +62,7 @@ The package provides the following features:
     - Iteratively reweighted (IR) algorithm
     - Maximum a posteriori (MAP) estimation
     - Element-wise Bayesian algorithm (Sparse Bayesian Learning, Relevance Vector Regression)
-    - Full Bayesian inference: hybrid Gibbs sampler (Hamiltonian Monte Carlo for the prior shapes, exact draws of the sources by a Gaussian scale mixture), several chains in parallel checked by R̂
+    - Full Bayesian inference: hybrid Gibbs sampler (MSSP 2018), with Hamiltonian Monte Carlo for the prior shapes; sources drawn from the Gaussian approximation of their full conditional (as in the paper) or exactly through a Gaussian scale mixture (`u_step = ScaleMixture()`); several chains run in parallel and checked by R̂
 
 - **Linear solvers**
     - Normal equations for overdetermined problems
@@ -73,7 +73,7 @@ The package provides the following features:
 ### Uncertainty quantification
 
 - Posterior covariance (Gaussian approximation at the fixed point)
-- Markov chains of the full Bayesian inference (sources and hyperparameters), with convergence diagnostics
+- Markov chains of the full Bayesian inference (sources and hyperparameters), with convergence diagnostics (R̂, effective sample sizes, Geweke test)
 - Marginal posterior standard deviations
 - Posterior samples
 - Credible intervals
@@ -91,6 +91,7 @@ sol = solve(prob, Multiplicative(Groups(inner => Lq(0.5), edges => Lq(2.0; L = D
 sol = solve(prob, Multiplicative(Groups(inner => Lq(0.5), edges => Lq(2.0)); multiparameter = true))
 sol = solve(prob, Bayesian(Lq(1.0)))
 sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(nsamples = 5000, burnin = 2000)) # full Bayesian inference
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(u_step = ScaleMixture()))         # exact draws of the sources
 
 # Space–frequency problems: Hs[j] is the FRF matrix at frequency j
 sol = solve(InverseProblem(Hs, Y), Multiplicative(Lq(0.5)))       # Lq: frequency by frequency

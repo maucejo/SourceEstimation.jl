@@ -40,7 +40,7 @@ include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
     `Lq` norms from sparse (`q ≤ 1`) to smooth (`q = 2`), space–frequency mixed norms `Lpq`, and region-wise `Groups` with their own smoothing operators.
   ],
   card(icon: [⚖️], title: [Three formulations], color: julia.green)[
-    Additive (generalized Tikhonov, multi-parameter), multiplicative (OMR, MPMR -- nothing to tune) and hierarchical Bayesian regularization.
+    Additive (generalized Tikhonov, multi-parameter), multiplicative (OMR, MPMR -- nothing to tune) and hierarchical Bayesian regularization, at the MAP or by full Bayesian inference.
   ],
   card(icon: [🧭], title: [Automatic parameter choice], color: julia.purple)[
     L-curve, generalized cross-validation and Bayesian estimator on the (generalized) SVD of the weighted problem, plus heuristic initializations.
@@ -49,7 +49,7 @@ include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
     Iteratively reweighted solver with normal equations, Woodbury identity, GSVD, sparse Cholesky and multithreaded block-wise resolution.
   ],
   card(icon: [📊], title: [Uncertainty quantification], color: julia.red)[
-    Posterior precision, marginal standard deviations, exact posterior samples by perturbation–optimization, and credible intervals.
+    Posterior precision, marginal standard deviations, posterior samples by perturbation–optimization, credible intervals, and full posterior of the sources and hyperparameters by a Gibbs sampler checked by R̂.
   ],
 )
 
@@ -81,7 +81,7 @@ sol.u, sol.λ, sol.hyper                             # reconstructed field, para
     - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `Heuristic`, `LambdaMax`.
   ],
   [
-    - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization); `Bayesian(ARD())` gives the relevance vector regression.
+    - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization), `Gibbs` (full Bayesian inference, several chains, `u_step = ModeApproximation()` or `ScaleMixture()`); `Bayesian(ARD())` gives the relevance vector regression.
 
     - *Uncertainty* -- `posterior_std`, `posterior_covariance`, `posterior_samples`, `credible_interval`.
 
@@ -151,9 +151,9 @@ rows = [(Code("SourceEstimation"), "v" * string(se.version), "the package itself
 push!(rows, (Code("StructuralVibration"), pkgver("StructuralVibration"), "synthetic data of the tutorials"))
 for (name, role) in [("LinearAlgebra", "dense factorizations, SVD"),
                      ("SparseArrays", "sparse operators, CHOLMOD"),
-                     ("SpecialFunctions", "log-Gamma of the Bayesian priors"),
+                     ("SpecialFunctions", "log-Gamma of the Bayesian priors, MCMC diagnostics"),
                      ("Statistics", "quantiles of the credible intervals"),
-                     ("Random", "posterior sampling")]
+                     ("Random", "posterior sampling, Gibbs sampler")]
     push!(rows, (Code(name), pkgver(name), role))
 end
 push!(rows, (Code("CairoMakie"), pkgver("CairoMakie"), "figures of this documentation"))
