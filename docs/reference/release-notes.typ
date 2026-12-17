@@ -13,7 +13,7 @@ This page lists the changes between the versions of `SourceEstimation.jl`. The p
 
 #badges(
   badge[first release],
-  badge(color: julia.purple)[unregistered],
+  // badge(color: julia.purple)[unregistered],
 )
 
 First public version of the package. It gathers, behind a single interface `solve(problem, formulation, algorithm)`, the methods developed in the papers listed in the #link("../theory/references.html")[bibliography].
