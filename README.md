@@ -103,9 +103,9 @@ sol = solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5; Lc = diff_operator
 sol = solve(prob, Bayesian(Lq(1.0)); R = σ², precision = true)
 lo, up = credible_interval(sol; level = 0.95)
 
-sol.u        # reconstructed field
-sol.λ        # regularization parameter(s)
-sol.hyper    # other estimated quantities (τn, τs, q for the Bayesian formulation)
+sol.u     # reconstructed field
+sol.λ     # regularization parameter(s)
+sol.hyper # other estimated quantities (τn, τs, q for the Bayesian formulation)
 ```
 
 ## License
