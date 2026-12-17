@@ -7,7 +7,7 @@
 
 #title()
 
-This page lists the changes between the versions of SourceEstimation.jl. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
+This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
 = v0.1.0 — in development
 
@@ -21,26 +21,28 @@ First public version of the package. It gathers, behind a single interface `solv
 == Problems
 
 - `InverseProblem` for single-frequency, space–frequency (vector of FRF matrices or 3D array), space–time (block convolution matrix) and assembled (sparse) problems.
-- Real and complex data; known diagonal noise covariance (`σ² * I`, vector or matrix of variances, one variance per measurement point), handled by whitening.
+- Real and complex data; known noise covariance (`σ² * I`, vector or matrix of variances, one variance per measurement point, or full covariance of correlated measurement channels, common or one per frequency), handled by whitening with its Cholesky factor.
 
 == Regularization
 
 - Regularization terms `Lq` ($0 < q <= 2$), mixed norms `Lpq` and automatic relevance determination prior `ARD` (Bayesian formulation), with an operator `L` on the rows and, for `Lpq`, an operator `Lc` on the columns (frequencies or time steps).
 - Region-wise regularization `Groups`, with one smoothing operator per group.
 - Finite-difference operators: `fd_weights`, `diff_operator` (1D grids and structured 2D/3D point clouds), `space_sample_operator`, `sample_rows`.
-- Formulations: `Additive` (generalized Tikhonov, multi-parameter), `Multiplicative` (OMR, MPMR with `multiparameter = true`) and `Bayesian` (hierarchical model, each hyperparameter `Estimated()` or fixed).
+- Formulations: `Additive` (generalized Tikhonov, multi-parameter), `Multiplicative` (OMR, MPMR with `multiparameter = true`) and `Bayesian` (hierarchical model, each hyperparameter `Estimated()` or fixed; estimated shapes within `shape_bounds`, `(0.05, 2.0)` by default as in MSSP 2019).
 - Parameter choice rules `LCurve`, `GCV`, `BayesEstimator`, computed on the SVD or GSVD of the weighted problem and refined by Brent's method; initialization rules `Heuristic` and `LambdaMax`.
 
 == Algorithms
 
 - `IR`: iteratively reweighted algorithm of the additive and multiplicative formulations; a single linear solve for quadratic additive problems.
 - `MAP`: optimal Bayesian regularization; relevance vector regression with the ARD prior, `Bayesian(ARD())`.
+- `Gibbs`: full Bayesian inference of the Bayesian formulation, hybrid Gibbs sampler with Hamiltonian Monte Carlo updates of the shapes (`Lq` priors) or exact Gibbs sampler (`ARD` prior); option `u_step = ScaleMixture()`: exact draws of `u` for `0 < q ≤ 2`, fixed or estimated shapes (Gaussian scale mixture of the generalized Gaussian prior, exponentially tilted stable latent variables), the default `ModeApproximation()` keeping the Gaussian approximation of the paper; with `ScaleMixture()`, the shape and the signal precision of each group are drawn jointly (`τs` integrated out of the shape step) and scale moves of `(u_g, τs_g)` are added; several chains in parallel (`nchains = 4` by default) from over-dispersed starting points or one `init` per chain; posterior median of the pooled draws, Markov chains in `sol.posterior`; rank-normalized split R̂ (convergence criterion `R̂ < 1.01`), bulk effective sample sizes and Geweke z-scores, with a warning when the chains have not converged.
 - Linear solvers selected by dispatch: normal equations, Woodbury identity in the underdetermined regime (also on the standard form $H L^(-1)$), sparse Cholesky (CHOLMOD) for assembled problems, multithreaded frequency-by-frequency or block-wise resolution.
 
 == Uncertainty quantification
 
 - `solve(...; precision = true)` returns the posterior precision (rather than the covariance, which is never formed) and the posterior model.
-- `posterior_std`, `posterior_covariance` (marginal blocks or full covariance), `posterior_samples` (Cholesky factor or perturbation–optimization), `credible_interval`.
+- Hyperparameters of the additive and multiplicative formulations: noise precision $tau_n = 1$ when `R` is given, otherwise the most probable value for the chosen regularization parameter (`sol.hyper.τn`), so that their uncertainty does not require a known noise covariance; signal precisions deduced from $lambda_g$ with the real or complex Bayesian model (`sol.hyper.τs`).
+- `posterior_std`, `posterior_covariance` (marginal blocks or full covariance), `posterior_samples` (Cholesky factor or perturbation–optimization), `credible_interval`; for the `Gibbs` sampler, the same functions use the draws of the chain.
 
 == Documentation
 

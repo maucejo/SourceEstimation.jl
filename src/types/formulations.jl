@@ -17,7 +17,7 @@ Additive regularization
 
     û = argmin ‖y - Hu‖²_{R⁻¹} + Σ_g λ_g R_g(L_g u_g)
 
-`Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, [`Groups`](@ref) the group generalized Tikhonov regularization.
+`Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, [`Groups`](@ref) the group generalized Tikhonov regularization (Aucejo, JSV 2014).
 
 **Inputs**
 - `prior` - `RegularizationTerm`: regularization term (`Lq`, `Lpq` or `Groups`)
@@ -25,6 +25,17 @@ Additive regularization
 
 **Outputs**
 - `f` - `Additive`: formulation, to be passed to [`solve`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Additive(Lq(2.0)))             # λ chosen by the L-curve
+sol = solve(prob, Additive(Lq(1.0); λ = 1e-3))   # fixed λ
+G = Groups(1:10 => Lq(2.0), 11:30 => Lq(2.0))
+sol = solve(prob, Additive(G; λ = [1e-3, 1e-1])) # one λ per group
+```
+
+**References**
+- M. Aucejo. Structural source identification using a generalized Tikhonov regularization. *Journal of Sound and Vibration*, 333(22):5693–5707, 2014. [doi:10.1016/j.jsv.2014.06.027](https://doi.org/10.1016/j.jsv.2014.06.027)
 """
 struct Additive{R<:RegularizationTerm, P} <: Formulation
     prior::R
@@ -59,10 +70,10 @@ struct ProductCoupling <: Coupling end  # multi-parameter multiplicative regular
 """
     Multiplicative(prior; multiparameter = false)
 
-Multiplicative regularization — no regularization parameter to tune beforehand:
+Multiplicative regularization (Aucejo & De Smet, MSSP 2017, 2018) — no regularization parameter to tune beforehand:
 
 * ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g R_g(L_g u_g)`
-* multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group.
+* multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group (Aucejo & De Smet, JSV 2020).
 
 **Inputs**
 - `prior` - `RegularizationTerm`: regularization term (`Lq`, `Lpq` or `Groups`)
@@ -70,6 +81,19 @@ Multiplicative regularization — no regularization parameter to tune beforehand
 
 **Outputs**
 - `f` - `Multiplicative`: formulation, to be passed to [`solve`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Multiplicative(Lq(1.0))) # λ adapted at each iteration (OMR)
+G = Groups(1:10 => Lq(1.0), 11:30 => Lq(2.0))
+sol = solve(prob, Multiplicative(G; multiparameter = true)) # one λ per group (MPMR)
+sol.λ
+```
+
+**References**
+- M. Aucejo, O. De Smet. A multiplicative regularization for force reconstruction. *Mechanical Systems and Signal Processing*, 85:730–745, 2017. [doi:10.1016/j.ymssp.2016.09.011](https://doi.org/10.1016/j.ymssp.2016.09.011)
+- M. Aucejo, O. De Smet. Further investigation on "A multiplicative regularization for force reconstruction". *Mechanical Systems and Signal Processing*, 104:487–493, 2018. [doi:10.1016/j.ymssp.2017.11.026](https://doi.org/10.1016/j.ymssp.2017.11.026)
+- M. Aucejo, O. De Smet. Multi-parameter multiplicative regularization: an application to force reconstruction problems. *Journal of Sound and Vibration*, 469:115135, 2020. [doi:10.1016/j.jsv.2019.115135](https://doi.org/10.1016/j.jsv.2019.115135)
 """
 struct Multiplicative{R<:RegularizationTerm, C<:Coupling} <: Formulation
     prior::R
@@ -87,6 +111,13 @@ end
     Estimated()
 
 Marks a hyperparameter of the [`Bayesian`](@ref) formulation as optimized jointly with the solution (MAP of its full conditional distribution).
+
+**Example**
+```julia
+# R known up to a scale factor: the noise precision τn is estimated
+sol = solve(prob, Bayesian(Lq(1.0); τn = Estimated()); R = σ² * I)
+sol.hyper.τn
+```
 """
 struct Estimated end
 
@@ -94,29 +125,50 @@ struct Estimated end
     Fixed()
 
 Keeps the shape parameters `q_g` of the [`Bayesian`](@ref) formulation at the values given in the prior (`Lq(q_g)`).
+
+**Example**
+```julia
+G = Groups(1:10 => Lq(0.5), 11:30 => Lq(2.0))
+sol = solve(prob, Bayesian(G; q = Fixed()))
+sol.hyper.q                                 # [0.5, 2.0]
+```
 """
 struct Fixed end
 
 """
-    Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.01, 2.0))
+    Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.05, 2.0))
 
-Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`: noise covariance given to [`solve`](@ref)) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
+Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal likelihood of covariance `R/τn` (`R`: noise covariance given to [`solve`](@ref)) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
 
     p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(q_g) p(τn)
 
 Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
 
-With an [`ARD`](@ref) prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
+With an [`ARD`](@ref) prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression, Tipping, JMLR 2001): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
 
 **Inputs**
 - `prior` - `RegularizationTerm`: `Lq` terms (possibly in `Groups`) giving the initial shapes `q_g` and the smoothing operators, or `ARD` terms (possibly in `Groups`, not mixed with `Lq` terms)
 - `τn` - `Real` or `Estimated`: noise precision. `τn = 1` means that `R` is the exact noise covariance. By default, `τn = 1` when `R` is given to `solve`, estimated otherwise
 - `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group); `Estimated()` only for an `ARD` prior
 - `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior` (`Lq` terms)
-- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms)
+- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms) (default `(0.05, 2.0)`, as in MSSP 2019; the posterior of `q` is not identified close to the lower bound, and smaller bounds slow down the mixing of the full Bayesian inference)
 
 **Outputs**
 - `f` - `Bayesian`: formulation, to be passed to [`solve`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Bayesian(Lq(1.0)))              # MAP: u, τn, τs and q estimated
+sol.hyper.τn, sol.hyper.τs, sol.hyper.q
+sol = solve(prob, Bayesian(Lq(1.0); q = Fixed())) # shape kept at q = 1
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I)  # known noise covariance: τn = 1
+sol = solve(prob, Bayesian(Lq(1.0); τn = 1 / σ², τs = 10.0, q = Fixed())) # all hyperparameters known
+```
+
+**References**
+- M. Aucejo, O. De Smet. Bayesian source identification using local priors. *Mechanical Systems and Signal Processing*, 66–67:120–136, 2016. [doi:10.1016/j.ymssp.2015.05.004](https://doi.org/10.1016/j.ymssp.2015.05.004)
+- M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 126:98–115, 2019. [doi:10.1016/j.ymssp.2019.02.021](https://doi.org/10.1016/j.ymssp.2019.02.021)
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. *Journal of Machine Learning Research*, 1:211–244, 2001.
 """
 struct Bayesian{R<:RegularizationTerm, N, S, Q<:Union{Estimated,Fixed}} <: Formulation
     prior::R
@@ -127,7 +179,7 @@ struct Bayesian{R<:RegularizationTerm, N, S, Q<:Union{Estimated,Fixed}} <: Formu
 end
 
 function Bayesian(prior::RegularizationTerm; τn = nothing, τs = Estimated(),
-                  q::Union{Estimated,Fixed} = Estimated(), shape_bounds = (0.01, 2.0))
+                  q::Union{Estimated,Fixed} = Estimated(), shape_bounds = (0.05, 2.0))
     τn isa AbstractVector && throw(ArgumentError("τn must be `Estimated()` or a positive number"))
     check_precision(τn)
     check_precision(τs)

@@ -172,20 +172,42 @@ IR resolution of the additive and multiplicative formulations, the whole problem
 - keywords: see [`solve`](@ref)
 
 **Outputs**
-- `sol` - `InverseSolution`: solution, regularization parameter(s), convergence information and, if requested, posterior precision
+- `sol` - `InverseSolution`: solution, regularization parameter(s), noise and signal precisions (`hyper.τn`, `hyper.τs`), convergence information and, if requested, posterior precision
 """
 function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, ::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f))
     c, reg = setup(prob, f.prior, R)
-    return ir_solve(prob, f, c, reg, posterior_request(precision), tol, maxiter, init)
+    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, init)
 end
 
 # Function barrier: the types of the cache (regime of the problem) and of the smoothing operator (identity, invertible or not) depend on the values of the data, the solver is compiled for the concrete types.
-function ir_solve(prob, f, c, reg, request, tol, maxiter, init)
+function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init)
     sys = linear_system(c, reg.L)
     st = ir_fixed_point(f, sys, reg, init; tol, maxiter)
-    Q, post = posterior_output(request, c, reg.L, st.D, 1)
-    return InverseSolution(output_shape(prob, st.U), st.λ, (;),
+    hyper = fixed_point_hyperparameters(τnspec, c, reg, st.λ, st.U)
+    Q, post = posterior_output(request, c, reg.L, st.D, hyper.τn)
+    return InverseSolution(output_shape(prob, st.U), st.λ, hyper,
                            length(st.history), st.converged, st.history, Q, post)
+end
+
+# Hyperparameters at the fixed point, λ being known
+#
+# Bayesian model of `utils/bayes.jl`: likelihood ∝ exp(-c τn ‖r‖²), prior of group g ∝ exp(-φ_g τs_g ‖v_g‖^q_g), with c = 1/2, φ = 1/q (real data) or c = φ = 1 (complex data). Its MAP is ‖r‖² + Σ_g λ_g ‖v_g‖^q_g with λ_g = φ_g τs_g / (c τn), the problem solved by the IR algorithm. In the Gaussian approximation at the fixed point, the prior has precision Lᴴ D_u L, D_u = diag(τu_g W_g), with λ_g = τu_g / τn, i.e. D_u = τn D (D = λ W of the last linear solve). The hyperparameters are the MAP of p(τn, τu | y) ∝ p(y | τn, τu) with flat priors (Gamma(1, b → 0) hyperprior); λ being known, y ~ N(0, (I + H (LᴴDL)⁻¹ Hᴴ) / τn) and the MAP reduces to a maximization over τn, written as the mode of the full conditional of the Bayesian model in which ‖r‖² is replaced by the quadratic form of the marginal (`noise_precision`):
+#   τn = (ν + a - 1) / (c yᴴ(I + H (LᴴDL)⁻¹ Hᴴ)⁻¹ y + b) ≈ N / yᴴ(y - H û)      (ν = N/2 real, N complex)
+# (push-through identity, û solution of the last linear solve), and τs_g = c λ_g τn / φ_g (= q_g λ_g τn / 2 real, λ_g τn complex). τn is estimated when R is not provided, 1 (R is the exact noise covariance) when it is (`noise_spec`).
+fixed_point_noise_precision(::Estimated, F, c, U) = noise_precision(F, ndata(c), marginal_quadratic(c, U))
+fixed_point_noise_precision(τ::Real, F, c, U) = float(τ)
+
+# Outer exponent of the norm of a term (‖v‖_q^q or ‖V‖_{p,q}^q)
+norm_exponent(t::Union{Lq,Lpq}) = t.q
+
+group_parameter(λ::Real, g) = λ
+group_parameter(λ::AbstractVector, g) = λ[g]
+
+function fixed_point_hyperparameters(τnspec, c, reg, λ, U)
+    F = field(eltype(c))
+    τn = fixed_point_noise_precision(τnspec, F, c, U)
+    τs = [misfit_factor(F) * group_parameter(λ, g) * τn / prior_factor(F, norm_exponent(t)) for (g, t) in enumerate(reg.terms)]
+    return (τn = τn, τs = τs)
 end
 
 # Initial Tikhonov solution, then IR fixed point

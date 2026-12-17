@@ -27,10 +27,10 @@ const SECTIONS = [
     ("Parameter choice rules", "Selection or initialization of the regularization parameter.",
      [:LCurve, :GCV, :BayesEstimator, :Heuristic, :LambdaMax]),
     ("Algorithms", "Resolution algorithms, passed as third argument of `solve`.",
-     [:IR, :MAP]),
+     [:IR, :MAP, :Gibbs, :ModeApproximation, :ScaleMixture]),
     ("Resolution", "Solving a problem and inspecting its solution.",
      [:solve, :InverseSolution]),
-    ("Uncertainty quantification", "Posterior quantities of a solution obtained with `solve(...; precision = true)`.",
+    ("Uncertainty quantification", "Posterior quantities of a solution obtained with `solve(...; precision = true)` (Gaussian approximation) or with `Gibbs()` (Markov chains).",
      [:posterior_std, :posterior_covariance, :posterior_samples, :credible_interval]),
     ("Ill-posedness", "Discrete Picard condition and conditioning of a problem, independent of the regularization.",
      [:ill_posedness, :IllPosedness]),
@@ -155,13 +155,30 @@ docentries(sym) = entries(Docs.doc(Docs.Binding(MOD, sym)))
 
 docstring(sym) = join((block(e; first_code = Ref(false)) for e in docentries(sym)), "\n#html.elem(\"hr\", attrs: (class: \"se-api-sep\"))\n\n")
 
+"""Text up to the first period that ends a sentence: followed by a space or the end, not
+after a single capital (initials), and outside parentheses (citations such as
+"(Hansen & O'Leary, SIAM J. Sci. Comput. 1993)")."""
+function first_sentence(text)
+    depth = 0
+    for (i, c) in pairs(text)
+        c == '(' && (depth += 1)
+        c == ')' && (depth = max(depth - 1, 0))
+        c == '.' && depth == 0 || continue
+        j = nextind(text, i)
+        j > ncodeunits(text) || isspace(text[j]) || continue
+        p = prevind(text, i)
+        p > 0 && isuppercase(text[p]) && (p == 1 || !isletter(text[prevind(text, p)])) && continue
+        return text[1:i]
+    end
+    return text
+end
+
 """First sentence of the description (the paragraph after the signature)."""
 function summary(sym)
     for b in first(docentries(sym)).content
         if b isa Markdown.Paragraph
             text = replace(inline(b.content), "\n" => " ")
-            m = match(r"^(.*?(?<!\b[A-Z])\.)(\s|$)", text)
-            return m === nothing ? text : m.captures[1]
+            return first_sentence(text)
         end
     end
     return ""

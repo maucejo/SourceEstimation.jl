@@ -12,8 +12,15 @@ import Pkg
 Pkg.activate(DOCS_DIR; io = devnull)
 
 using SourceEstimation, LinearAlgebra, Random, Printf, Statistics
+using Logging
+# Warnings (e.g. on the convergence of the Gibbs chains) are part of the outputs: printed without
+# ANSI colors, which the HTML export cannot encode, and without the source location (a local path)
+global_logger(ConsoleLogger(IOContext(stderr, :color => false);
+                            meta_formatter = (level, _module, group, id, file, line) -> (:normal, level == Logging.Warn ? "Warning:" : string(level, ":"), "")))
 using CairoMakie
 CairoMakie.activate!(type = "svg")
+# Makie also exports `Fixed` (layout sizes): the explicit import selects the hyperparameter specification of SourceEstimation
+using SourceEstimation: Fixed
 
 # Synthetic data are generated with StructuralVibration.jl. Both packages export `solve`:
 # StructuralVibration is imported under the name SV and only the needed names are brought in.
@@ -54,9 +61,10 @@ const SITE_FONTS = (regular = joinpath(FONT_DIR, "Inter-Regular.ttf"),
                     italic = joinpath(FONT_DIR, "Inter-Regular.ttf"),
                     bold_italic = joinpath(FONT_DIR, "Inter-SemiBold.ttf"))
 
+# Figures are 820-840 px wide and shrunk to the width of the column (~0.85), while the text of the site is ~18-19 px (Pico scales the root font size with the screen): 17 px gives captions-sized text once displayed
 set_theme!(Theme(
     fonts = SITE_FONTS,
-    fontsize = 14,
+    fontsize = 17,
     backgroundcolor = :transparent,
     textcolor = FG,
     palette = (color = [JULIA_COLORS.blue, JULIA_COLORS.red, JULIA_COLORS.green, JULIA_COLORS.purple, colorant"#E09F3E"],),
@@ -79,17 +87,21 @@ struct Code
     s::String
 end
 
-"""Print a Typst table (for chunks with `results: "typst"`)."""
-function typst_table(header, rows; align = "center")
+"""Print a Typst table (for chunks with `results: "typst"`), with an optional caption (placed above the table)."""
+function typst_table(header, rows; align = "center", caption = nothing)
     esc(s) = replace(s, r"([\\#*_$@<>\[\]`~])" => s"\\\1")
     cell(x) = x isa Code ? "[`" * x.s * "`]" : "[" * esc(string(x)) * "]"
     io = IOBuffer()
     # Typst's HTML export ignores `align` on table cells: the alignment is applied by the CSS class se-table-<align>
-    print(io, "#html.elem(\"div\", attrs: (class: \"se-table se-table-", align, "\"))[#table(columns: ", length(header), ", align: ", align, ", ")
+    print(io, "#html.elem(\"div\", attrs: (class: \"se-table se-table-", align, "\"))[")
+    isnothing(caption) || print(io, "#figure(")
+    print(io, (isnothing(caption) ? "#" : ""), "table(columns: ", length(header), ", align: ", align, ", ")
     print(io, "table.header(", join(("[*" * h * "*]" for h in header), ", "), "), ")
     for r in rows
         print(io, join(cell.(r), ", "), ", ")
     end
-    print(io, ")]")
+    print(io, ")")
+    isnothing(caption) || print(io, ", caption: [", esc(caption), "])")
+    print(io, "]")
     print(String(take!(io)))   # a single output item: evaluated as one Typst snippet
 end

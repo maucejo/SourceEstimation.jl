@@ -3,7 +3,7 @@
 #show: math-html
 
 #set document(title: [Uncertainty quantification])
-#metadata((description: "Posterior precision, standard deviations, samples and credible intervals of a reconstruction.")) <website-metadata>
+#metadata((description: "Posterior precision, standard deviations, samples and credible intervals of a reconstruction, and full Bayesian inference.")) <website-metadata>
 
 #calepin.setup(fig-width: 100%)
 
@@ -17,11 +17,11 @@ include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
 
 #title()
 
-A reconstruction is only half of the answer: how much can it be trusted? With `solve(...; precision = true)`, `SourceEstimation.jl` also approximates the posterior distribution of the sources by a Gaussian $cal(N)(hat(bold(u)), bold(Q)^(-1))$ centred on the solution. The posterior precision matrix:
-$ bold(Q) = tau_n (tilde(bold(H))^H tilde(bold(H)) + bold(L)^H bold(D) bold(L)) $
-is built by the solver at convergence, from the forward operator whitened by the noise covariance `R` ($tilde(bold(H)) = bold(R)^(-1 slash 2) bold(H)$) and from $bold(D) = lambda bold(W)$, the weights $bold(W)$ of the last iteratively reweighted solve multiplied by the regularization parameter $lambda$ (one parameter $lambda_g$ per group for a group regularization). It is exact for a quadratic penalty and a local approximation otherwise.
+A reconstruction is only half of the answer: how much can it be trusted? With `solve(...; precision = true)`, `SourceEstimation.jl` also approximates the posterior distribution of the sources by a Gaussian $cal(N)(bold(u) | hat(bold(u)), bold(Sigma))$ centered on the solution, whose covariance is the inverse of the posterior precision, $bold(Sigma) = bold(Tau)^(-1)$. The posterior precision matrix
+$ bold(Tau) = tau_n space.thin (tilde(bold(H))^sf(H) tilde(bold(H)) + bold(L)^sf(H) bold(D) bold(L)) $
+is built by the solver at convergence, from the forward operator whitened by the noise covariance `R` ($tilde(bold(H)) = bold(R)^(-1 slash 2) bold(H)$) and from $bold(D)$, the weights $bold(W)$ of the last iteratively reweighted solve multiplied by the effective regularization parameter of each group: $lambda$ (additive), $alpha$ (multiplicative) or a function of the hyperparameters (Bayesian), see the #link("../theory/uncertainty.html")[theory page]. It is exact for a quadratic penalty and a local approximation otherwise.
 
-The noise precision $tau_n$ scales the noise covariance `R`. With the Bayesian formulation, $tau_n = 1$ when `R` is given (`R` is then the exact noise covariance) and $tau_n$ is estimated with the other hyperparameters otherwise. The additive and multiplicative formulations always use $tau_n = 1$: without `R`, their uncertainty assumes a noise of unit variance and is only meaningful when `R` is given. The covariance $bold(Q)^(-1)$ is never formed: standard deviations, samples and credible intervals are computed from the factorization of $bold(Q)$ used by the solver.
+The noise precision $tau_n$ scales the noise covariance `R`. With the Bayesian formulation, $tau_n = 1$ when `R` is given (`R` is then the exact noise covariance) and $tau_n$ is estimated with the other hyperparameters otherwise. The additive and multiplicative formulations follow the same rule. Without `R`, $tau_n$ is the most probable noise precision for the chosen regularization parameter, and the signal precisions $tau_(s,g)$ follow from $lambda_g$ (see the #link("../theory/uncertainty.html#noise-precision")[theory page]). The covariance $bold(Sigma)$ is never formed: standard deviations, samples and credible intervals are computed from the factorization of $bold(Tau)$ used by the solver.
 
 #badges(
   badge(color: julia.red)[Precision],
@@ -29,17 +29,18 @@ The noise precision $tau_n$ scales the noise covariance `R`. With the Bayesian f
   badge(color: julia.green)[posterior_samples],
   badge(color: julia.purple)[credible_interval],
   badge(color: julia.red)[accuracy_metric],
+  badge(color: julia.green)[Gibbs],
 )
 
 #tutorial-info(
-  learn: [how to compute posterior standard deviations, samples and credible intervals of a reconstruction, and how to assess it with performance indicators.],
+  learn: [how to compute posterior standard deviations, samples and credible intervals of a reconstruction, how to sample the full posterior with a Gibbs sampler, and how to assess a reconstruction with performance indicators.],
   prerequisites: [the #link("groups.html")[Group regularization] tutorial.],
   duration: [about 20 minutes.],
 )
 
 = Known noise covariance
 
-We reuse the mixed excitation of the #link("groups.html")[group regularization tutorial]. The noise added by `agwn` is Gaussian with a known variance, given by the helper `noise_variance` of the documentation (`σ² = mean(|y₀|²) / SNR`). It is passed to `solve` through the keyword `R`, which accepts `σ² * I`, a vector of variances, a `Diagonal` matrix, or one variance per measurement point for matrix data.
+We reuse the mixed excitation of the #link("groups.html")[group regularization tutorial]. The noise added by `agwn` is Gaussian with a known variance, given by the helper `noise_variance` of the documentation (`σ² = mean(|y₀|²) / SNR`). It is passed to `solve` through the keyword `R`, which accepts `σ² * I`, a vector of variances, a `Diagonal` matrix, or one variance per measurement point for matrix data. For correlated measurement channels, `R` can also be a full covariance matrix, whitened with its Cholesky factor (see the #link("../theory/regularization.html#data-fidelity-term")[theory page]).
 
 ```julia
 import StructuralVibration as SV
@@ -62,7 +63,7 @@ y = agwn(y0, 30)
 prob = InverseProblem(H, y)
 ```
 
-With `precision = true`, the solution also contains the posterior precision matrix $bold(Q) = tau_n (bold(H)^H bold(R)^(-1) bold(H) + bold(L)^H bold(D) bold(L))$ and a factorization of it, used by all the posterior quantities. The covariance $bold(Q)^(-1)$ is never formed unless explicitly requested.
+With `precision = true`, the solution also contains the posterior precision matrix $bold(Tau) = tau_n (bold(H)^sf(H) bold(R)^(-1) bold(H) + bold(L)^sf(H) bold(D) bold(L))$ and a factorization of it, used by all the posterior quantities. The covariance $bold(Sigma)$ is never formed unless explicitly requested.
 
 ```julia
 G = Groups(others => Lq(1.0), region => Lq(2.0))
@@ -73,7 +74,7 @@ Since `R` is the exact noise covariance, the noise precision is not estimated ($
 
 = Standard deviations and credible intervals
 
-`posterior_std` returns the marginal posterior standard deviation of each entry of the solution, computed from the diagonal blocks of $bold(Q)^(-1)$ without forming it. `credible_interval` returns the bounds of the equal-tailed credible intervals, estimated from posterior samples (real and imaginary parts separately for complex data).
+`posterior_std` returns the marginal posterior standard deviation of each entry of the solution, computed from the diagonal blocks of $bold(Sigma)$ without forming it. `credible_interval` returns the bounds of the equal-tailed credible intervals, estimated from posterior samples (real and imaginary parts separately for complex data).
 
 ```julia
 sd = posterior_std(sol)
@@ -98,7 +99,7 @@ inside = count(real.(lo) .<= real.(uref) .<= real.(up))
 
 = Posterior samples
 
-`posterior_samples(sol, n)` draws exact samples of the Gaussian approximation $cal(N)(bold(u)|hat(bold(u)), bold(Q)^(-1))$. Depending on the factorization available, it uses a Cholesky factor of the precision or the *perturbation–optimization* method, which only requires to apply $bold(Q)^(-1)$ (see the #link("../theory/uncertainty.html")[Theory]).
+`posterior_samples(sol, n)` draws exact samples of the Gaussian approximation $cal(N)(bold(u) | hat(bold(u)), bold(Sigma))$. Depending on the factorization available, it uses a Cholesky factor of the precision or the *perturbation–optimization* method, which only requires to apply $bold(Tau)^(-1)$ (see the #link("../theory/uncertainty.html")[Theory]).
 
 ```julia
 S = posterior_samples(sol, 300; rng = Xoshiro(42))
@@ -129,10 +130,10 @@ Since the reference field is known here, the reconstruction can be assessed with
 
 ```julia
 cases = [
-    "Tikhonov (GCV)"          => Additive(Lq(2.0); λ = GCV()),
-    "Multiplicative ℓ1"       => Multiplicative(Lq(1.0)),
-    "Multiplicative, groups"  => Multiplicative(G),
-    "Bayesian, groups"        => Bayesian(G),
+  "Tikhonov (GCV)"          => Additive(Lq(2.0); λ = GCV()),
+  "Multiplicative ℓ1"       => Multiplicative(Lq(1.0)),
+  "Multiplicative, groups"  => Multiplicative(G),
+  "Bayesian, groups"        => Bayesian(G),
 ]
 sols = [name => solve(prob, f; R = σ² * I, precision = true) for (name, f) in cases];
 ```
@@ -151,10 +152,10 @@ rms_error(s) = norm(uref - s.u) / sqrt(length(uref))
 ind = [[relative_error(uref, s), 100 - correlation(uref, s), accuracy_metric(uref, s)] for (_, s) in sols]
 ratio = performance_ratio(permutedims(reduce(hcat, ind)))
 typst_table(["Method", "Relative error", "Correlation", "RMS error E", "Precision P", "Accuracy A", "Performance ratio"],
-            [(name, @sprintf("%.1f %%", relative_error(uref, s)), @sprintf("%.1f %%", correlation(uref, s)),
-              @sprintf("%.3f N", rms_error(s)), @sprintf("%.3f N", precision_metric(s)),
-              @sprintf("%.3f N", accuracy_metric(uref, s)), @sprintf("%.2f", r))
-             for ((name, s), r) in zip(sols, ratio)])
+[(name, @sprintf("%.1f %%", relative_error(uref, s)), @sprintf("%.1f %%", correlation(uref, s)),
+  @sprintf("%.3f N", rms_error(s)), @sprintf("%.3f N", precision_metric(s)),
+  @sprintf("%.3f N", accuracy_metric(uref, s)), @sprintf("%.2f", r))
+  for ((name, s), r) in zip(sols, ratio)])
 ```
 
 The accuracy combines the RMS error $E$ of the estimate and the precision $P$ of the posterior, $A^2 = E^2 + P^2$. The four posteriors have almost the same spread ($P approx 0.1$ N), set by the noise level and the conditioning of $bold(H)$, so that the accuracy is driven by the error: the group priors, which fit the field, are both truer and more accurate. Comparing $E$ and $P$ is also a check of the uncertainty: for the single-prior methods, the actual error is of the order of the predicted spread ($E approx P$), whereas for the group priors it is several times smaller ($E < P$): their posterior is conservative. The opposite situation, $E >> P$, would reveal an overconfident posterior.
@@ -164,8 +165,45 @@ The last column summarizes the relative error, the correlation (as $100 - C$, so
 ```julia
 #| eval: false
 I = [[relative_error(uref, s), 100 - correlation(uref, s), accuracy_metric(uref, s)] for (_, s) in sols]
-performance_ratio(permutedims(reduce(hcat, I)))   # one row per method, one column per indicator
+performance_ratio(permutedims(reduce(hcat, I))) # one row per method, one column per indicator
 ```
+
+= Full Bayesian inference
+
+The Gaussian approximation is centered on the solution and assumes the hyperparameters known: its credible intervals ignore the uncertainty on $tau_n$ and $tau_(s,g)$. The full Bayesian inference of the #link("../theory/bayesian.html#full-bayesian")[theory page] samples instead the joint posterior of the sources and the hyperparameters with a Gibbs sampler, selected by the algorithm `Gibbs()`. We keep the shapes of the groups fixed (`q = Fixed()`, extended formulation): on this ill-posed problem, sampling them too makes the shape of the distributed region collapse, a known limitation of the approximation used for the sources (see the warning of the theory page).
+
+```julia
+alg = Gibbs(nsamples = 5000, burnin = 2000, rng = Xoshiro(1))
+solg = solve(prob, Bayesian(G; q = Fixed()), alg; R = σ² * I)
+lo_g, up_g = credible_interval(solg);
+```
+
+`solg.u` is the posterior median, and the credible intervals are the empirical quantiles of the draws, available through `posterior_samples(solg)`: by default, four chains of 5000 draws, run in parallel. The first chain starts from the MAP of the same formulation, the others from random perturbations of it. Since `R` is the exact noise covariance, $tau_n = 1$ is not sampled; the signal precisions $tau_(s,g)$ are.
+
+```julia
+#| fig-alt-text: "95 % credible intervals of the Gibbs sampler and of the Gaussian approximation, and posterior histograms of the signal precisions of the two groups."
+fig = Figure(size = (840, 400))
+ax = Axis(fig[1, 1], xlabel = "Position x (m)", ylabel = "Re(u) (N)", title = "95 % credible intervals")
+band!(ax, xu, real.(lo), real.(up), color = (JULIA_COLORS.purple, 0.2), label = "Gaussian approximation")
+band!(ax, xu, real.(lo_g), real.(up_g), color = (JULIA_COLORS.green, 0.35), label = "Gibbs")
+lines!(ax, xu, real.(uref), color = FG, linestyle = :dash, label = "Reference")
+scatterlines!(ax, xu, real.(solg.u), color = JULIA_COLORS.green, markersize = 6, label = "Posterior median")
+Legend(fig[2, 1], ax, orientation = :horizontal, nbanks = 2, framevisible = false)
+ax2 = Axis(fig[1, 2], xlabel = "τs", ylabel = "Density", title = "Signal precisions")
+hist!(ax2, solg.posterior.τs[1, :], bins = 40, normalization = :pdf, color = (JULIA_COLORS.blue, 0.6), label = "sparse group")
+hist!(ax2, solg.posterior.τs[2, :], bins = 40, normalization = :pdf, color = (JULIA_COLORS.red, 0.6), label = "distributed group")
+Legend(fig[2, 2], ax2, orientation = :horizontal, nbanks = 2, framevisible = false)
+colsize!(fig.layout, 2, Relative(0.35))
+fig
+```
+
+```julia
+inside_g = count(real.(lo_g) .<= real.(uref) .<= real.(up_g))
+@printf "%d / %d reference values inside the 95 %% credible intervals\n" inside_g length(uref)
+@printf "R̂ of τs: %.3f, %.3f; effective sample sizes: %.0f, %.0f (converged: %s)\n" solg.hyper.rhat_τs... solg.hyper.ess_τs... solg.converged
+```
+
+The convergence diagnostics are returned in `solg.hyper`: the potential scale reduction $hat(R)$, which compares the variances between and within the chains ($hat(R) < 1.01$ when they sample the same distribution, the criterion of `solg.converged`), and the effective sample size (number of independent draws carrying the same information). Here, the signal precision of the sparse group does not pass the test: its $hat(R)$ stays close to 1.03, and its effective sample size close to 100, however long the chains. The chains keep the support of their starting point, an effect of the Gaussian approximation used to draw the sources, which a single chain would not reveal. The exact sampler `Gibbs(u_step = ScaleMixture())` converges on this problem ($hat(R) = 1.00$, effective sample sizes of several thousands), with credible intervals about twice as wide and a posterior median that is not sparse: see the #link("full-bayesian.html#exact-draws-of-the-sources")[full Bayesian inference tutorial]. The posterior functions and the performance indicators accept the solution of the sampler as any other: `posterior_std(solg)`, `precision_metric(solg)` and `accuracy_metric(uref, solg)` use the draws of the chain. The #link("full-bayesian.html")[full Bayesian inference tutorial] details the chains, their diagnostics and the choice of the starting point.
 
 = Space–frequency problems
 
@@ -194,10 +232,11 @@ fig
 ```
 
 #calepin.elements.callout(kind: "note")[
-For the additive and multiplicative formulations, $tau_n = 1$: `R` is taken as the exact noise covariance. The precision is that of the Gaussian approximation at the fixed point of the IR algorithm; it is exact for quadratic priors (`Lq(2.0)`) with fixed hyperparameters.
+Since `R` is given, $tau_n = 1$: `R` is taken as the exact noise covariance. Without `R`, $tau_n$ would be estimated for each frequency (`solf.hyper.τn`). The precision is that of the Gaussian approximation at the fixed point of the IR algorithm; it is exact for quadratic priors (`Lq(2.0)`) with fixed hyperparameters.
 ]
 
 #next-steps(
+  card(icon: [🎲], title: [Full Bayesian inference], href: "full-bayesian.html", color: julia.blue)[Sample the posterior of the sources and of the hyperparameters.],
   card(icon: [📚], title: [Posterior uncertainty], href: "../theory/uncertainty.html", color: julia.purple)[Gaussian approximation, block solves and perturbation–optimization.],
   card(icon: [🔔], title: [Bayesian regularization], href: "../theory/bayesian.html", color: julia.green)[The hierarchical model behind `Bayesian`.],
   card(icon: [🎯], title: [Performance indicators], href: "../theory/performance.html", color: julia.red)[Trueness, precision and accuracy of a reconstruction.],

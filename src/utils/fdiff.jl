@@ -18,6 +18,12 @@ Finite-difference weights on a uniform grid (port of `ufdwt`, G. von Winckel). E
 
 **Outputs**
 - `W` - `Matrix{Float64}`: `npts × npts` weight matrix
+
+**Example**
+```julia
+W = fd_weights(0.1, 3, 1) # 3-point schemes of the first derivative, h = 0.1
+W[2, :]                   # centered scheme: [-5.0, 0.0, 5.0]
+```
 """
 function fd_weights(h::Real, npts::Integer, order::Integer)
     0 <= order < npts || throw(ArgumentError("the order of the derivative must be in [0, npts - 1]"))
@@ -53,6 +59,13 @@ Finite-difference operator of a 1D uniform grid of `n` points (port of `Dx_1D`).
 
 **Outputs**
 - `L` - `SparseMatrixCSC{Float64}`: finite-difference operator
+
+**Example**
+```julia
+D1 = diff_operator(50, 1; h = 0.02) # centered first derivative, 50 × 50
+D2 = diff_operator(50, 2)           # second differences of the interior points, 48 × 50
+D4 = diff_operator(50, 2; npts = 5) # centered 5-point second derivative, 50 × 50
+```
 """
 function diff_operator(n::Integer, order::Integer; npts::Integer = default_npts(order), h::Real = 1.0)
     order == 0 && return sparse(1.0I, n, n)
@@ -99,6 +112,14 @@ line, with its own spacing, which must be uniform.
 - `L` - `SparseMatrixCSC{Float64}`: finite-difference operator — `n × n` for a centered
   scheme (row `i`: derivative at point `i`), `(n - order × nlines) × n` for a minimal scheme
   (`npts = order + 1`)
+
+**Example**
+```julia
+xs, ys = range(0, 1, length = 5), range(0, 0.5, length = 3)
+coords = [repeat(xs, 3) repeat(ys, inner = 5)] # 15 points of a 5 × 3 grid
+Dx = diff_operator(coords, 1)                  # first derivative along x, 15 × 15
+Dyy = diff_operator(coords, 2; order = 2)      # second differences along y, 5 × 15
+```
 """
 function diff_operator(coords::AbstractMatrix{<:Real}, dir::Integer; order::Integer = 1,
                        npts::Integer = default_npts(order),
@@ -143,16 +164,13 @@ to_operator(L::AbstractMatrix, n) =
 """
     space_sample_operator(nu, ns; L = I, Lc = I)
 
-Operator of a vectorized space–frequency or space–time problem, acting on `u = vec(U)`
-(`U`: `nu × ns`, rows = reconstruction points, columns = frequencies or time samples):
+Operator of a vectorized space–frequency or space–time problem, acting on `u = vec(U)` (`U`: `nu × ns`, rows = reconstruction points, columns = frequencies or time samples):
 
-    L = kron(Lc, L),    L * vec(U) = vec(L * U * transpose(Lc))
+    L = kron(Lc, L),  L * vec(U) = vec(L * U * transpose(Lc))
 
-* `Lc = Lf`, `L = I`: smoothing along the frequencies / time samples at each point
-  (e.g. `Lf = diff_operator(ns, 1; h = Δf)`);
+* `Lc = Lf`, `L = I`: smoothing along the frequencies / time samples at each point (e.g. `Lf = diff_operator(ns, 1; h = Δf)`);
 * `Lc = I`, `L = Lx`: spatial smoothing at each frequency / time sample;
-* both: product of the two operators (mixed derivative, MSSP 2018 Eq. (15)). For a sum of
-  penalties, stack the operators: `[space_sample_operator(nu, ns; Lc = Lf); space_sample_operator(nu, ns; L = Lx)]`.
+* both: product of the two operators (mixed derivative, MSSP 2018 Eq. (15)). For a sum of penalties, stack the operators: `[space_sample_operator(nu, ns; Lc = Lf); space_sample_operator(nu, ns; L = Lx)]`.
 
 **Inputs**
 - `nu` - `Integer`: number of reconstruction points (rows of `U`)
@@ -162,16 +180,25 @@ Operator of a vectorized space–frequency or space–time problem, acting on `u
 
 **Outputs**
 - `L` - `SparseMatrixCSC`: operator of size `(size(Lc, 1)·size(L, 1)) × (ns·nu)`
+
+**Example**
+```julia
+nu, ns = 30, 50
+U = randn(nu, ns)
+Lf = diff_operator(ns, 1)
+L = space_sample_operator(nu, ns; Lc = Lf) # derivative along the frequencies at each point
+L * vec(U) ≈ vec(U * transpose(Lf))        # true
+```
+
+**References**
+- M. Aucejo, O. De Smet. A space-frequency multiplicative regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 104:1–18, 2018. [doi:10.1016/j.ymssp.2017.10.027](https://doi.org/10.1016/j.ymssp.2017.10.027)
 """
-space_sample_operator(nu::Integer, ns::Integer; L = I, Lc = I) =
-    kron(to_operator(Lc, ns), to_operator(L, nu))
+space_sample_operator(nu::Integer, ns::Integer; L = I, Lc = I) = kron(to_operator(Lc, ns), to_operator(L, nu))
 
 """
     sample_rows(rows, nu, ns)
 
-Indices, in a vectorized problem `u = vec(U)` (`U`: `nu × ns`), of the points `rows` at all
-the frequencies or time samples (port of `define_group_mixed`). The points vary fastest, so
-that `space_sample_operator(length(rows), ns; …)` is the smoothing operator of the group.
+Indices, in a vectorized problem `u = vec(U)` (`U`: `nu × ns`), of the points `rows` at all the frequencies or time samples (port of `define_group_mixed`). The points vary fastest, so that `space_sample_operator(length(rows), ns; …)` is the smoothing operator of the group.
 
 **Inputs**
 - `rows` - `AbstractVector{<:Integer}`: reconstruction points of the group
@@ -180,6 +207,15 @@ that `space_sample_operator(length(rows), ns; …)` is the smoothing operator of
 
 **Outputs**
 - `idx` - `Vector{Int}`: indices `rows[k] + (j - 1) nu`, `k` fastest, `j = 1:ns`
+
+**Example**
+```julia
+nu, ns = 30, 50
+idx = sample_rows(1:10, nu, ns) # points 1:10 at the 50 frequencies, in vec(U)
+Lg = space_sample_operator(10, ns; Lc = diff_operator(ns, 1))
+G = Groups(idx => Lq(1.0; L = Lg), setdiff(1:nu * ns, idx) => Lq(2.0))
+H = blockdiag(sparse.(Hs)...)   # assembled space–frequency operator (SparseArrays)
+sol = solve(InverseProblem(H, vec(Y)), Multiplicative(G))
+```
 """
-sample_rows(rows::AbstractVector{<:Integer}, nu::Integer, ns::Integer) =
-    vec([r + (j - 1) * nu for r in rows, j in 1:ns])
+sample_rows(rows::AbstractVector{<:Integer}, nu::Integer, ns::Integer) = vec([r + (j - 1) * nu for r in rows, j in 1:ns])

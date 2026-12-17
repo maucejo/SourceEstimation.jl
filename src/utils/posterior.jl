@@ -3,12 +3,12 @@
 # At the fixed point of the algorithms, the posterior is approximated by a Gaussian distribution
 # of mean u and precision (inverse covariance)
 #
-#     Q = τn A,    A = Hᴴ H + Lᴴ D L        (whitened H, D = λ W: weights of the last solve)
+#     Τ = τn A,    A = Hᴴ H + Lᴴ D L        (whitened H, D = λ W: weights of the last solve)
 #
-# (exact for q = 2; τn = 1 for the additive and multiplicative formulations, R being then taken as the exact noise covariance). The precision is returned as is — sparse for an assembled space–frequency problem, one block per sample for independent / block-diagonal samples, dense otherwise —, and the covariance Q⁻¹ is never formed by default:
+# (exact for q = 2; for the additive and multiplicative formulations, τn = 1 when R is given, R being then taken as the exact noise covariance, and τn = N / yᴴ(y - H û) otherwise). The precision is returned as is — sparse for an assembled space–frequency problem, one block per sample for independent / block-diagonal samples, dense otherwise —, and the covariance Τ⁻¹ is never formed by default:
 # * samples, by dispatch on the factorization of A used by the solver:
 #   - Cholesky factor available (normal equations, sparse Cholesky): standard sampling
-#     δ = R⁻¹ z, A = Rᴴ R (one triangular solve per sample; P'·(…) for CHOLMOD);
+#     δ = C⁻¹ z, A = Cᴴ C (one triangular solve per sample; P'·(…) for CHOLMOD);
 #   - Woodbury identity (under-determined problems, no Cholesky factor of A): perturbation–
 #     optimization, δ = A⁻¹ (Hᴴ ε₁ + Lᴴ D^{1/2} ε₂) with ε₁ ~ N(0, I) (data size) and
 #     ε₂ ~ N(0, I) (size of L u), whose covariance is A⁻¹ (Hᴴ H + Lᴴ D L) A⁻¹ = A⁻¹;
@@ -96,16 +96,16 @@ from_standard_form(S::InvertibleSmoothing, X, nu) = smoothing_ldiv(S, X, nu)
 """
     precision_matrix(cache, L, D, τn)
 
-Posterior precision `Q = τn (Hᴴ H + Lᴴ D L)`.
+Posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)`.
 
 **Inputs**
 - `cache` - `DenseCache`, `SparseCache` or `BlockCache`: linear cache of the whitened problem
 - `L` - `SmoothingOperator`: smoothing operator
 - `D` - `AbstractMatrix{<:Real}`: weights of the last linear solve
-- `τn` - `Real`: noise precision (`1` for the additive and multiplicative formulations)
+- `τn` - `Real`: noise precision
 
 **Outputs**
-- `Q` - `Hermitian` (dense operator), `SparseMatrixCSC` (sparse operator) or vector of
+- `Τ` - `Hermitian` (dense operator), `SparseMatrixCSC` (sparse operator) or vector of
   `Hermitian` (one `nu × nu` block per sample of a block-diagonal operator)
 """
 precision_matrix(c::DenseCache, S::SmoothingOperator, D, τn) =
@@ -122,7 +122,7 @@ Posterior Gaussian approximation of a problem solved as a whole.
 - `S` - `SmoothingOperator`: smoothing operator
 - `D` - `Matrix{<:Real}`: weights of the last linear solve (size of `L U`)
 - `F` - factorization of `A = Hᴴ H + Lᴴ D L` ([`posterior_factor`](@ref))
-- `τn` - `Float64`: noise precision (`Q = τn A`)
+- `τn` - `Float64`: noise precision (`Τ = τn A`)
 - `nb` - `Int`: size of the diagonal blocks of the marginal covariances (number of
   reconstruction points of a sample)
 """
@@ -136,10 +136,10 @@ struct Posterior{C, S<:SmoothingOperator, R<:Real, F}
 end
 
 """
-Posterior of a problem solved sample by sample (independent frequencies): one
-[`Posterior`](@ref) per sample.
+Posterior of a problem solved sample by sample (independent frequencies): one posterior model
+per sample ([`Posterior`](@ref), or `MCMCPosterior` for the full Bayesian inference).
 """
-struct SamplewisePosterior{P<:Posterior}
+struct SamplewisePosterior{P}
     posteriors::Vector{P}
 end
 
@@ -171,7 +171,7 @@ Posterior precision and posterior model returned by the solvers.
 - `τn` - `Real`: noise precision
 
 **Outputs**
-- `(Q, post)` - precision ([`precision_matrix`](@ref)) and [`Posterior`](@ref), or
+- `(Τ, post)` - precision ([`precision_matrix`](@ref)) and [`Posterior`](@ref), or
   `(nothing, nothing)`
 """
 posterior_output(::Nothing, c, S, D, τn) = (nothing, nothing)
@@ -185,7 +185,7 @@ end
 #
 # k samples δ / √τn of the centered posterior N(0, (τn A)⁻¹), as columns, by dispatch on the factorization of A.
 
-# Cholesky factor of A available: standard sampling δ = R⁻¹ z, A = Rᴴ R (dense Cholesky)
+# Cholesky factor of A available: standard sampling δ = C⁻¹ z, A = Cᴴ C (dense Cholesky)
 centered_samples(rng, c, S, D, F::Cholesky, τn, k) = (F.U \ randn(rng, eltype(c), size(F, 1), k)) ./ sqrt(τn)
 
 # Sparse Cholesky A = (P'L)(L'P) (fill-reducing permutation P): δ = (L'P)⁻¹ z
@@ -247,6 +247,11 @@ marginal_covariances(P::Posterior{<:Union{DenseCache,SparseCache}}) =
 marginal_covariances(P::Posterior{<:BlockCache}) =
     [only(marginal_blocks(P.F[j], P.c.nu, P.c.nu, P.τn, eltype(P.c))) for j in 1:P.c.ns]
 marginal_covariances(P::SamplewisePosterior) = reduce(vcat, map(marginal_covariances, P.posteriors))
+
+# Marginal standard deviations, with the layout `nu × ns` (diagonal of the marginal covariances)
+marginal_std(P::Union{Posterior,SamplewisePosterior{<:Posterior}}) =
+    reduce(hcat, [sqrt.(real(diag(B))) for B in marginal_covariances(P)])
+marginal_std(P::SamplewisePosterior) = reduce(hcat, map(marginal_std, P.posteriors))
 
 # Full covariance of vec(u)
 function full_covariance(P::Posterior{<:Union{DenseCache,SparseCache}})

@@ -48,11 +48,11 @@ struct BlockCache{C<:DenseCache}
     ns::Int
 end
 
-function dense_cache(H::AbstractMatrix, y::AbstractVecOrMat, nu, ns, σ2 = nothing)
+function dense_cache(H::AbstractMatrix, y::AbstractVecOrMat, nu, ns, noise = nothing)
     T = promote_type(eltype(H), eltype(y), Float64)
     Hc = Matrix{T}(H)
     yc = Vector{T}(vec(y))
-    whiten!(Hc, yc, σ2)
+    whiten!(Hc, yc, noise)
     HtH = size(Hc, 1) >= size(Hc, 2) ? Hc' * Hc : nothing
     return DenseCache(Hc, yc, HtH, Hc' * yc, nu, ns)
 end
@@ -70,13 +70,12 @@ Cache of the quantities reused across iterations (`H`, `y`, `Hᴴ H`, `Hᴴ y`),
 - `c` - `DenseCache` (dense operator) or `BlockCache` (block-diagonal operator)
 """
 linear_cache(prob::InverseProblem{<:DenseOperator}, R = nothing) =
-    dense_cache(prob.H.H, prob.y, prob.H.nu, prob.H.ns, noise_variances(R, prob.y))
+    dense_cache(prob.H.H, prob.y, prob.H.nu, prob.H.ns, noise_model(R, prob.y))
 
 function linear_cache(prob::InverseProblem{<:BlockDiagonalOperator}, R = nothing)
     nu, ns = unknown_size(prob)
-    σ2 = noise_variances(R, prob.y)
-    column(j) = σ2 === nothing ? nothing : view(σ2, :, j)
-    block(j) = dense_cache(prob.H.blocks[j], view(prob.y, :, j), nu, 1, column(j))
+    noise = noise_model(R, prob.y)
+    block(j) = dense_cache(prob.H.blocks[j], view(prob.y, :, j), nu, 1, sample_noise(noise, j, size(prob.y, 1)))
     return BlockCache(block_caches(block, block(1), ns), nu, ns)
 end
 

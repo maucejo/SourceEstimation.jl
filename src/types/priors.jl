@@ -16,7 +16,7 @@ abstract type NormTerm <: RegularizationTerm end
 """
     Lq(q; L = I)
 
-`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` — equivalently, a generalized Gaussian prior of shape `q`. `q = 2` promotes distributed (smooth) sources (Tikhonov), `q ≤ 1` localized (sparse) sources (`q = 1`: LASSO). For a matrix unknown `U`, `L` acts on the rows (reconstruction points: `L U`) and the norm is taken entry-wise.
+`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` - equivalently, a generalized Gaussian prior of shape `q` (Aucejo, JSV 2014). `q = 2` promotes distributed (smooth) sources (Tikhonov), `q ≤ 1` localized (sparse) sources (`q = 1`: LASSO). For a matrix unknown `U`, `L` acts on the rows (reconstruction points: `L U`) and the norm is taken entry-wise.
 
 **Inputs**
 - `q` - `Real`: norm (shape) parameter, `0 < q ≤ 2`
@@ -24,6 +24,17 @@ abstract type NormTerm <: RegularizationTerm end
 
 **Outputs**
 - `term` - `Lq`: regularization term
+
+**Example**
+```julia
+sol = solve(prob, Additive(Lq(2.0); λ = GCV())) # Tikhonov
+sol = solve(prob, Multiplicative(Lq(1.0)))      # localized sources
+D = diff_operator(30, 1)                        # distributed sources: smoothness prior
+sol = solve(prob, Multiplicative(Lq(2.0; L = D)))
+```
+
+**References**
+- M. Aucejo. Structural source identification using a generalized Tikhonov regularization. *Journal of Sound and Vibration*, 333(22):5693–5707, 2014. [doi:10.1016/j.jsv.2014.06.027](https://doi.org/10.1016/j.jsv.2014.06.027)
 """
 struct Lq{T<:Real, O} <: NormTerm
     q::T
@@ -42,7 +53,7 @@ Mixed `ℓp,q` regularization term for matrix unknowns (rows = reconstruction po
 
     R(U) = ‖L U Lcᵀ‖_{p,q}^q = Σᵢ (Σⱼ |(L U Lcᵀ)ᵢⱼ|^p)^(q/p)
 
-`L` acts on the rows (space, `Ls` in MSSP 2018) and `Lc` on the columns (frequencies / time samples, `Lf` in MSSP 2018, Eqs. (10)–(15): global operator `kron(Lc, L)` on `vec(U)`), e.g. `Lc = diff_operator(nf, 1; h = Δf)` to promote the continuity of the spectra. An operator on the columns couples the samples in the linear systems: the problem is then assembled and solved as a whole with sparse Cholesky factorizations.
+`L` acts on the rows (space, `Ls` in MSSP 2018) and `Lc` on the columns (frequencies / time samples, `Lf` in MSSP 2018, Eqs. (10)–(15): global operator `kron(Lc, L)` on `vec(U)`), e.g. `Lc = diff_operator(nf, 1; h = Δf)` to promote the continuity of the spectra. Mixed norms are used for space–frequency (Aucejo & De Smet, MSSP 2018) and space–time (Aucejo et al., MSSP 2019) reconstructions, and solved by the IR algorithm of Aucejo & De Smet (MSSP 2020). An operator on the columns couples the samples in the linear systems: the problem is then assembled and solved as a whole with sparse Cholesky factorizations.
 
 For a **vectorized** problem (`u = vec(U)`, see [`space_sample_operator`](@ref) and [`sample_rows`](@ref)), `samples` gives the number of columns of `L u`: the vector `L u` of the group is reshaped (column-major, i.e. points fastest) into a `(length(L u)/samples) × samples` matrix before computing the mixed norm. With `L = space_sample_operator(n, ns; Lc = Ls)`, `samples = size(Ls, 1)`; with `L = I`, `samples = ns`.
 
@@ -56,6 +67,19 @@ For a **vectorized** problem (`u = vec(U)`, see [`space_sample_operator`](@ref) 
 
 **Outputs**
 - `term` - `Lpq`: regularization term
+
+**Example**
+```julia
+prob = InverseProblem(Hs, Y)                            # space–frequency problem, U: nu × nf
+sol = solve(prob, Multiplicative(Lpq(2, 0.5)))          # ℓ2 over the frequencies, ℓ0.5 over the points
+Lf = diff_operator(size(Y, 2), 1)                       # smoothness along the frequencies
+sol = solve(prob, Multiplicative(Lpq(2, 0.5; Lc = Lf))) # assembled problem
+```
+
+**References**
+- M. Aucejo, O. De Smet. A space-frequency multiplicative regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 104:1–18, 2018. [doi:10.1016/j.ymssp.2017.10.027](https://doi.org/10.1016/j.ymssp.2017.10.027)
+- M. Aucejo, O. De Smet, J.-F. Deü. On a space-time regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 118:549–567, 2019. [doi:10.1016/j.ymssp.2018.09.002](https://doi.org/10.1016/j.ymssp.2018.09.002)
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. *Mechanical Systems and Signal Processing*, 140:106887, 2020. [doi:10.1016/j.ymssp.2020.106887](https://doi.org/10.1016/j.ymssp.2020.106887)
 """
 struct Lpq{T<:Real, O, S<:Union{Nothing,Int}, F<:Union{Nothing,AbstractMatrix}} <: NormTerm
     p::T
@@ -80,7 +104,7 @@ end
 
 Automatic Relevance Determination prior of the [`Bayesian`](@ref) formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.
 
-    p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 real, 1 complex)
+    p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),  τ_i ~ Gamma(a, b) (φ = 1/2 real, 1 complex)
 
 `Bayesian(ARD())` is the Relevance Vector Regression (Tipping, JMLR 2001). The prior is Gaussian component-wise, but the precisions of the irrelevant components grow without bound, so that the estimate is sparse. Unlike [`Lq`](@ref), it has no shape parameter and is not available for the additive and multiplicative formulations.
 
@@ -89,6 +113,15 @@ Automatic Relevance Determination prior of the [`Bayesian`](@ref) formulation: o
 
 **Outputs**
 - `term` - `ARD`: prior, to be passed to [`Bayesian`](@ref)
+
+**Example**
+```julia
+sol = solve(prob, Bayesian(ARD()))     # relevance vector regression
+sol.hyper.τs                           # prior precision of each component
+```
+
+**References**
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. *Journal of Machine Learning Research*, 1:211–244, 2001.
 """
 struct ARD{O} <: NormTerm
     L::O
@@ -127,7 +160,7 @@ check_operator(L) = throw(ArgumentError("the smoothing operator must be a matrix
 """
     Groups(rows₁ => term₁, rows₂ => term₂, ...)
 
-Group (region-wise) regularization `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`. The groups must form a partition of the rows.
+Group (region-wise) regularization, or local priors (Aucejo & De Smet, MSSP 2016), `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`. The groups must form a partition of the rows.
 
 ```julia
 Groups(inner => Lq(0.5), boundary => Lq(2.0; L = D₂))
@@ -138,6 +171,16 @@ Groups(inner => Lq(0.5), boundary => Lq(2.0; L = D₂))
 
 **Outputs**
 - `G` - `Groups`: group regularization term
+
+**Example**
+```julia
+G = Groups(1:10 => Lq(1.0), 11:30 => Lq(2.0; L = diff_operator(20, 1)))
+sol = solve(prob, Multiplicative(G))                        # one parameter for all the groups
+sol = solve(prob, Multiplicative(G; multiparameter = true)) # one parameter per group
+```
+
+**References**
+- M. Aucejo, O. De Smet. Bayesian source identification using local priors. *Mechanical Systems and Signal Processing*, 66–67:120–136, 2016. [doi:10.1016/j.ymssp.2015.05.004](https://doi.org/10.1016/j.ymssp.2015.05.004)
 """
 struct Groups{T<:Tuple{Vararg{NormTerm}}} <: RegularizationTerm
     rows::Vector{Vector{Int}}

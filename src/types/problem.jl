@@ -51,9 +51,9 @@ Linear inverse problem `y = H u + n`. The layout of the unknown depends on the t
 | `H`                                   | `y`                 | unknown `u`             | use case        |
 |:--------------------------------------|:--------------------|:------------------------|:----------------|
 | `AbstractMatrix` (`ny × nu`)          | `AbstractVector`    | vector (`nu`)           | one frequency   |
-| `AbstractVector` of `ny × nu` matrices| `AbstractMatrix` (`ny × nf`) | matrix `nu × nf` | space–frequency |
-| `AbstractArray{T,3}` (`ny × nu × nf`) | `AbstractMatrix` (`ny × nf`) | matrix `nu × nf` | space–frequency |
-| `AbstractMatrix` (`ny·nt × nu·nt`)    | `AbstractMatrix` (`ny × nt`) | matrix `nu × nt` | space–time      |
+| `AbstractVector` of `ny × nu` matrices| `AbstractMatrix` (`ny × nf`) | matrix `(nu × nf)` | space–frequency |
+| `AbstractArray{T,3}` (`ny × nu × nf`) | `AbstractMatrix` (`ny × nf`) | matrix `(nu × nf)` | space–frequency |
+| `AbstractMatrix` (`ny·nt × nu·nt`)    | `AbstractMatrix` (`ny × nt`) | matrix `(nu × nt)` | space–time      |
 | `AbstractSparseMatrix`                | `AbstractVector` or `AbstractMatrix` | as above | assembled problem (e.g. vectorized space–frequency problem with coupled frequencies) |
 
 Rows of the unknown always correspond to reconstruction points, so that [`Groups`](@ref), smoothing operators and mixed norms [`Lpq`](@ref) have the same meaning whatever the domain.
@@ -64,6 +64,16 @@ Rows of the unknown always correspond to reconstruction points, so that [`Groups
 
 **Outputs**
 - `prob` - `InverseProblem`: the inverse problem, to be passed to [`solve`](@ref)
+
+**Example**
+```julia
+H, y = randn(20, 30), randn(20) # one frequency: u is a vector of 30 entries
+prob = InverseProblem(H, y)
+
+Hs = [randn(ComplexF64, 20, 30) for _ in 1:50] # space–frequency: one FRF matrix per frequency
+Y = randn(ComplexF64, 20, 50)
+prob = InverseProblem(Hs, Y) # u is a 30 × 50 matrix
+```
 """
 struct InverseProblem{Op<:LinearOperator, Y<:AbstractVecOrMat}
     H::Op

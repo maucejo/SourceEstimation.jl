@@ -32,7 +32,7 @@ The package requires Julia 1.10 or later. It is not registered yet: install it f
 
 ```julia
 #| eval: false
-pkg> add https://github.com/maucejo/SourceEstimation.jl
+pkg> add SourceEstimation
 ```
 
 or, equivalently, from a script:
@@ -40,7 +40,7 @@ or, equivalently, from a script:
 ```julia
 #| eval: false
 using Pkg
-Pkg.add(url = "https://github.com/maucejo/SourceEstimation.jl")
+Pkg.add("SourceEstimation")
 ```
 
 #calepin.elements.callout(kind: "tip")[
@@ -49,7 +49,7 @@ The space–frequency problems are solved frequency by frequency (or block by bl
 
 = The API in a nutshell
 
-The whole public API boils down to one verb, `solve`, and four families of types:
+The whole public API is reduced to one verb, `solve`, and four families of types:
 
 #table(
   columns: (auto, auto, 1fr),

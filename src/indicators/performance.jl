@@ -3,15 +3,15 @@
 # Quality of a reconstruction `u` with respect to a reference `uref`, in the sense of ISO 5725: trueness (closeness of `u` to `uref`), precision (spread of the posterior distribution) and accuracy (both combined).
 #
 # The uncertainty-based indicators only need the posterior *variances* of the n = length(u)
-# unknowns, i.e. the diagonal of the posterior covariance Σ = Q⁻¹. They are averaged over the
+# unknowns, i.e. the diagonal of the posterior covariance Σ = Τ⁻¹. They are averaged over the
 # unknowns, so that the layout of `u` (vector, `nu × ns` matrix) does not matter. The variances are taken from:
 #   * an `InverseSolution` obtained with `solve(...; precision = true)`;
-#   * a precision matrix Q (default) or a covariance matrix Σ (`covariance = true`): one matrix for all the unknowns, or a vector of blocks, one per sample (frequency or time step) — e.g. `sol.precision`, `posterior_covariance(sol)`, or the covariances P_k of a Kalman filter.
+#   * a precision matrix Τ (default) or a covariance matrix Σ (`covariance = true`): one matrix for all the unknowns, or a vector of blocks, one per sample (frequency or time step) — e.g. `sol.precision`, `posterior_covariance(sol)`, or the covariances P_k of a Kalman filter.
 
 """
     relative_error(uref, u; p = 1)
 
-Relative error (trueness) of the reconstruction `u` with respect to the reference `uref`, in percent:
+Relative error (trueness, in the sense of ISO 5725) of the reconstruction `u` with respect to the reference `uref`, in percent:
 
     RE = 100 ‖uref - u‖_p / ‖uref‖_p
 
@@ -24,6 +24,15 @@ The norm is taken over all the entries (all the samples for a space–frequency 
 
 **Outputs**
 - `RE` - `Real`: relative error, in %
+
+**Example**
+```julia
+relative_error(uref, sol)          # ℓ1 relative error, in %
+relative_error(uref, sol.u; p = 2) # ℓ2 relative error
+```
+
+**References**
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 """
 function relative_error(uref::AbstractArray, u::AbstractArray; p::Real = 1)
     check_layout(uref, u)
@@ -47,6 +56,11 @@ It equals 100 % when `u` is proportional to `uref`, whatever the scale factor, a
 
 **Outputs**
 - `C` - `Real`: correlation, in % (`0 ≤ C ≤ 100`)
+
+**Example**
+```julia
+correlation(uref, sol) # 100 % for a field proportional to the reference
+```
 """
 function correlation(uref::AbstractArray, u::AbstractArray)
     check_layout(uref, u)
@@ -58,37 +72,47 @@ correlation(uref::AbstractArray, sol::InverseSolution) = correlation(uref, sol.u
 
 """
     precision_metric(sol)
-    precision_metric(Q)
+    precision_metric(Τ)
     precision_metric(Σ; covariance = true)
 
-Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Q`): root mean posterior variance of the `n` unknowns,
+Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Τ`): root mean posterior variance of the `n` unknowns,
 
-    P = √( tr(Σ) / n ),    Σ = Q⁻¹,
+    P = √( tr(Σ) / n ),  Σ = Τ⁻¹,
 
 i.e. the quadratic mean of the posterior standard deviations. It has the unit of the unknown; the smaller, the more precise. It does not depend on the layout of the unknown: for a space–frequency or space–time problem, the mean runs over all the entries of `u` (all points, all samples), and the correlations between unknowns are not used.
 
-The matrices are real (real data) or complex Hermitian (complex data); in both cases the variances are real. The variances `diag(Q⁻¹)` are computed from a Cholesky factorization of `Q` (dense, or sparse for a `SparseMatrixCSC`), without forming `Q⁻¹`.
+The matrices are real (real data) or complex Hermitian (complex data); in both cases the variances are real. The variances `diag(Τ⁻¹)` are computed from a Cholesky factorization of `Τ` (dense, or sparse for a `SparseMatrixCSC`), without forming `Τ⁻¹`.
 
 **Inputs**
 - `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)` (variances by block solves, see [`posterior_std`](@ref))
-- `Q` - posterior precision matrix of `vec(u)` (`AbstractMatrix`, real symmetric or complex Hermitian positive definite: dense, `Hermitian`/`Symmetric`, `SparseMatrixCSC` or `Diagonal`), or vector of precision blocks, one per sample when the samples are independent (e.g. `sol.precision`)
+- `Τ` - posterior precision matrix of `vec(u)` (`AbstractMatrix`, real symmetric or complex Hermitian positive definite: dense, `Hermitian`/`Symmetric`, `SparseMatrixCSC` or `Diagonal`), or vector of precision blocks, one per sample when the samples are independent (e.g. `sol.precision`)
 - `Σ` - same, for a posterior covariance, real or complex (e.g. [`posterior_covariance`](@ref), Kalman filter covariances `P_k`)
 - `covariance` - `Bool`: `true` if the matrices are covariances, `false` (default) if they are precisions
 
 **Outputs**
 - `P` - `Real`: precision indicator, in the unit of the unknown
+
+**Example**
+```julia
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+precision_metric(sol)           # RMS posterior standard deviation
+precision_metric(sol.precision) # same, from the precision matrix
+```
+
+**References**
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 """
 precision_metric(sol::InverseSolution) = rms(posterior_variances(sol))
-precision_metric(Q; covariance::Bool = false) = rms(posterior_variances(Q, covariance))
+precision_metric(Τ; covariance::Bool = false) = rms(posterior_variances(Τ, covariance))
 
 """
     accuracy_metric(uref, sol)
-    accuracy_metric(uref, u, Q)
+    accuracy_metric(uref, u, Τ)
     accuracy_metric(uref, u, Σ; covariance = true)
 
 Accuracy of the estimate, in the sense of ISO 5725 (trueness and precision combined): root mean squared error, per unknown, of the posterior distribution `N(u, Σ)` with respect to the reference,
 
-    A = √( (‖uref - u‖₂² + tr(Σ)) / n ),    Σ = Q⁻¹,
+    A = √( (‖uref - u‖₂² + tr(Σ)) / n ),  Σ = Τ⁻¹,
 
 where `n = length(u)`: `‖uref - u‖₂² + tr(Σ)` is the expectation of `‖uref - x‖₂²` for `x ~ N(u, Σ)` (squared bias plus variance). Without uncertainty (`Σ = 0`) it reduces to the RMS error of `u`, and `A² = RMS(uref - u)² + P²` with `P` the [`precision_metric`](@ref). It has the unit of the unknown; the smaller, the more accurate. As for `precision_metric`, the mean runs over all the entries of `u`, whatever its layout.
 
@@ -96,17 +120,26 @@ where `n = length(u)`: `‖uref - u‖₂² + tr(Σ)` is the expectation of `‖
 - `uref` - `AbstractArray`: reference field (vector, or `nu × ns` matrix)
 - `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`
 - `u` - `AbstractArray`: reconstructed field, with the layout of `uref`
-- `Q` / `Σ` - posterior precision (default) or covariance (`covariance = true`) of `vec(u)`, real or complex: one `n × n` matrix, or a vector of blocks, one per sample; see [`precision_metric`](@ref)
+- `Τ` / `Σ` - posterior precision (default) or covariance (`covariance = true`) of `vec(u)`, real or complex: one `n × n` matrix, or a vector of blocks, one per sample; see [`precision_metric`](@ref)
 - `covariance` - `Bool`: `true` if the matrices are covariances, `false` (default) if they are precisions
 
 **Outputs**
 - `A` - `Real`: accuracy indicator, in the unit of the unknown
+
+**Example**
+```julia
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+accuracy_metric(uref, sol) # √(E² + P²): error and spread combined
+```
+
+**References**
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 """
 accuracy_metric(uref::AbstractArray, sol::InverseSolution) =
     accuracy_metric(uref, sol.u, posterior_variances(sol))
 
-accuracy_metric(uref::AbstractArray, u::AbstractArray, Q; covariance::Bool = false) =
-    accuracy_metric(uref, u, posterior_variances(Q, covariance))
+accuracy_metric(uref::AbstractArray, u::AbstractArray, Τ; covariance::Bool = false) =
+    accuracy_metric(uref, u, posterior_variances(Τ, covariance))
 
 function accuracy_metric(uref::AbstractArray, u::AbstractArray, v::AbstractVector{<:Real})
     check_layout(uref, u)
@@ -159,14 +192,14 @@ function posterior_variances(Ms::AbstractVector{<:AbstractMatrix}, covariance::B
     return reduce(vcat, [posterior_variances(M, covariance) for M in Ms])
 end
 
-# diag(Q⁻¹) for a Hermitian positive definite Q, real (symmetric) or complex (Hermitian), without forming Q⁻¹. Wrappers are expanded with `Matrix` / `sparse`, which honour the stored triangle.
+# diag(Τ⁻¹) for a Hermitian positive definite Τ, real (symmetric) or complex (Hermitian), without forming Τ⁻¹. Wrappers are expanded with `Matrix` / `sparse`, which honour the stored triangle.
 inverse_diagonal(Q::Diagonal) = 1 ./ real(Q.diag)
 inverse_diagonal(Q::Union{Hermitian{<:Any,<:AbstractSparseMatrix},Symmetric{<:Real,<:AbstractSparseMatrix}}) =
     inverse_diagonal(sparse(Q))
 
 function inverse_diagonal(Q::AbstractMatrix)
     LinearAlgebra.checksquare(Q)
-    # Q = Rᴴ R  ⟹  (Q⁻¹)_ii = ‖R⁻ᴴ e_i‖²: forward substitution Rᴴ X = I (one triangular solve, no explicit inverse), then squared norms of the columns of X
+    # Τ = Cᴴ C  ⟹  (Τ⁻¹)_ii = ‖C⁻ᴴ e_i‖²: forward substitution Cᴴ X = I (one triangular solve, no explicit inverse), then squared norms of the columns of X
     F = cholesky(Hermitian(Matrix(Q)))
     X = ldiv!(F.L, Matrix{eltype(F)}(I, size(F)...))
     return vec(sum(abs2, X; dims = 1))

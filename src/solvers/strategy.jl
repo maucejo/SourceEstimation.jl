@@ -70,14 +70,24 @@ Single-frequency and space–time problems are always solved as a whole.
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
 - `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and
   `Multiplicative`, `MAP()` for `Bayesian`); optional, see [`default_algorithm`](@ref) (`Bayesian(ARD())` uses the element-wise algorithm)
-- `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known diagonal noise covariance — not provided (default, equivalent to `I`), `σ²I`, or the noise variances (vector, or matrix with the layout of `y`). The data fidelity is `‖y - Hu‖²_{R⁻¹}`
-- `precision` - `Bool`: also return the posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` (`R` is then taken as the exact noise covariance)
+- `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
+- `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations
 - `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`)
 
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
+
+**Example**
+```julia
+prob = InverseProblem(H, y)
+sol = solve(prob, Multiplicative(Lq(1.0)))                         # default algorithm (IR)
+sol = solve(prob, Additive(Lq(2.0); λ = GCV()); R = σ² * I)        # known noise variance
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true) # with posterior precision
+sol = solve(prob, Multiplicative(Lq(1.0)); R = Rc)                 # full covariance of correlated channels
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference
+```
 """
 solve(prob::InverseProblem, f::Formulation; kwargs...) =
     solve(prob, f, default_algorithm(f); kwargs...)
@@ -89,10 +99,6 @@ solve_strategy(::Joint, prob, f, alg; kwargs...) = solve_joint(prob, f, alg; kwa
 
 # Frequency-by-frequency resolution ---------------------------------------------------------
 
-# Noise variances of sample j (nothing: R not provided)
-sample_noise(::Nothing, j) = nothing
-sample_noise(σ2::AbstractMatrix, j) = σ2[:, j]
-
 # Per-sample quantities stacked as columns
 stack_samples(x::AbstractVector{<:Real}) = x
 stack_samples(x::AbstractVector{<:AbstractVecOrMat}) = reduce(hcat, x)
@@ -102,14 +108,29 @@ stack_samples(x) = x
 gather_posteriors(::Nothing, sols) = (nothing, nothing)
 gather_posteriors(::Posterior, sols) =
     ([s.precision for s in sols], SamplewisePosterior([s.posterior for s in sols]))
+gather_posteriors(::MCMCPosterior, sols) = (nothing, SamplewisePosterior([s.posterior for s in sols]))
+
+# Initialization of sample j: unchanged, except a solution of the whole problem (Gibbs sampler),
+# whose column j is taken (`sample_init(::InverseSolution, j)`, solvers/gibbs.jl)
+sample_init(init, j) = init
+sample_keywords(kw::NamedTuple, j) = haskey(kw, :init) ? merge(kw, (init = sample_init(kw.init, j),)) : kw
+
+# Algorithm of each sample: the same, except the random number generator of the Gibbs sampler —
+# one independent generator per sample, seeded from the one of the algorithm (reproducible, and
+# safe for the threaded loop)
+sample_algorithms(alg::Algorithm, n) = fill(alg, n)
+sample_algorithms(alg::Gibbs, n) = [with_rng(alg, Random.Xoshiro(rand(alg.rng, UInt64))) for _ in 1:n]
 
 function solve_strategy(::PerSample, prob, f, alg; R = nothing, kwargs...)
-    σ2 = noise_variances(R, prob.y)
+    noise = noise_model(R, prob.y)
+    noises = [sample_noise(noise, j, size(prob.y, 1)) for j in axes(prob.y, 2)]   # checked before the threaded loop
     blocks = prob.H.blocks
     sols = Vector{InverseSolution}(undef, length(blocks))
+    algs = sample_algorithms(alg, length(blocks))
+    kw = values(kwargs)
     Threads.@threads for j in eachindex(blocks)
-        sols[j] = solve_joint(InverseProblem(blocks[j], prob.y[:, j]), f, alg;
-                              R = sample_noise(σ2, j), kwargs...)
+        sols[j] = solve_joint(InverseProblem(blocks[j], prob.y[:, j]), f, algs[j];
+                              R = noises[j], sample_keywords(kw, j)...)
     end
     u = reduce(hcat, [s.u for s in sols])
     λ = stack_samples([s.λ for s in sols])
@@ -153,13 +174,18 @@ with_prior(f::Additive, prior) = Additive(prior, f.λ)
 with_prior(::Multiplicative{<:Any,C}, prior) where {C} = Multiplicative{typeof(prior),C}(prior)
 with_prior(f::Bayesian, prior) = Bayesian(prior, f.τn, f.τs, f.q, f.shape_bounds)
 
+# Noise model of the vectorized data vec(y): variances flattened, Cholesky factors unchanged (their blocks follow vec(y))
+vectorized_noise(::Nothing) = nothing
+vectorized_noise(σ2::AbstractArray) = vec(σ2)
+vectorized_noise(R::NoiseCovariance) = R
+
 function solve_strategy(::Assembled, prob, f, alg; R = nothing, precision = false, kwargs...)
     nu, ns = unknown_size(prob)
     ns > 1 || throw(ArgumentError("an operator along the samples (Lc) requires several frequencies or time samples"))
-    σ2 = noise_variances(R, prob.y)
+    noise = noise_model(R, prob.y)
     pv = InverseProblem(assembled_operator(prob.H), vec(prob.y))
     sol = solve_joint(pv, with_prior(f, vectorized(f.prior, nu, ns)), alg;
-                      R = σ2 === nothing ? nothing : vec(σ2),
+                      R = vectorized_noise(noise),
                       precision = posterior_request(precision, nu), kwargs...)
     return InverseSolution(reshape(sol.u, nu, ns), sol.λ, sol.hyper, sol.iterations,
                            sol.converged, sol.history, sol.precision, sol.posterior)

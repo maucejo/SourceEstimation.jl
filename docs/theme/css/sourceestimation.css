@@ -225,11 +225,9 @@ body {
 
 /* Inline code in the text. Pico makes `code` an inline-block, i.e. an unbreakable box after
    which the line may break, even before a punctuation mark (`solve` / . on the next line):
-   back to a plain inline element, the decoration being repeated if the code wraps. */
-.calepin-website-main p code,
-.calepin-website-main li code,
-.calepin-website-main dd code,
-.calepin-website-main td code {
+   back to a plain inline element, the decoration being repeated if the code wraps.
+   `pre code` excluded: a code block inside a list item or a table cell keeps the block style. */
+.calepin-website-main :is(p, li, dd, td) code:not(pre code) {
   display: inline;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -684,6 +682,22 @@ math mover[accent="true"] > :last-child {
   hyphens: manual;
 }
 
+/* Figure and table captions are centered: Calepin caps their width (34rem),
+   so the box itself must be centered, not only its text */
+.calepin-website-main figure > figcaption {
+  text-align: center;
+  margin-inline: auto;
+}
+
+/* Table captions sit above the table (Typst rule in _lib/ui.typ) */
+.calepin-website-main figure > figcaption:first-child {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+}
+.calepin-website-main figure > figcaption:first-child + table {
+  margin-top: 0;
+}
+
 /* Block equations stay centered, even inside a justified list item */
 .calepin-website-main .mx-equation {
   text-align: center;
@@ -1072,4 +1086,152 @@ html[data-theme="dark"] .calepin-website-main .calepin-callout {
 
 .calepin-website-main .se-info-body li + li {
   margin-top: 0.2rem;
+}
+
+/* ---------------------------------------------------------------------------
+   Search (VitePress-like). The navbar search field of Calepin is turned into a
+   "Search ⌘K" button opening the Pagefind modal (theme/js/se-search.js).
+   --------------------------------------------------------------------------- */
+
+/* Pagefind modal in the site colors, light and dark: the --pf-* variables are derived from the --calepin-* tokens. `html:root` because the Pagefind stylesheet, loaded after this one, sets its defaults on `:root` (its own dark theme needs a data-pf-theme attribute that Calepin does not set). */
+html:root {
+  --pf-text: var(--calepin-color-text);
+  --pf-text-secondary: var(--calepin-color-muted);
+  --pf-text-muted: var(--calepin-color-muted);
+  --pf-background: var(--calepin-color-background);
+  --pf-border: var(--calepin-color-border);
+  --pf-border-focus: var(--calepin-color-accent);
+  --pf-outline-focus: var(--calepin-color-accent);
+  --pf-hover: color-mix(in srgb, var(--julia-blue) 10%, var(--calepin-color-background));
+  --pf-mark: var(--calepin-color-accent);
+  --pf-skeleton: var(--calepin-surface-muted);
+  --pf-skeleton-shine: var(--calepin-color-border);
+  --pf-scroll-shadow: color-mix(in srgb, var(--calepin-color-text) 8%, transparent);
+  --pf-border-radius: 8px;
+  --pf-input-height: 44px;
+  --pf-result-title-font-size: 15px;
+  --pf-modal-max-width: 560px;
+  --pf-modal-top: 64px;
+  --pf-modal-backdrop: rgb(0 0 0 / 0.6);
+}
+
+html[data-theme="dark"]:root {
+  --pf-modal-backdrop: rgb(0 0 0 / 0.75);
+  --pf-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]):root {
+    --pf-modal-backdrop: rgb(0 0 0 / 0.75);
+    --pf-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Navbar button: grey pill, magnifier on the left, keyboard shortcut on the right */
+.calepin-website-search {
+  display: flex;
+  align-items: center;
+}
+
+.calepin-website-search::before,
+.calepin-website-search::after {
+  position: absolute;
+  top: 50%;
+  z-index: 1;   /* above the field, which is positioned */
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--calepin-color-muted);
+  transition: color 0.25s;
+}
+
+/* Lucide "search" icon (ISC license) */
+.calepin-website-search::before {
+  content: "";
+  left: 0.75rem;
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Shortcut written by the script (absent without JavaScript) */
+.calepin-website-search::after {
+  content: attr(data-se-shortcut);
+  right: 0.6rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--calepin-color-border);
+  border-radius: 4px;
+  font: 500 0.72rem/1.2 var(--calepin-font-mono);
+}
+
+.calepin-website-search:not([data-se-shortcut])::after {
+  display: none;
+}
+
+.calepin-website-search input.calepin-website-search-input[type="search"] {
+  width: 100%;
+  min-width: 9rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0 4.6rem 0 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--calepin-surface-muted);
+  box-shadow: none;
+  color: var(--calepin-color-muted);
+  caret-color: transparent;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: border-color 0.25s;
+}
+
+.calepin-website-search input.calepin-website-search-input[type="search"]::placeholder {
+  color: var(--calepin-color-muted);
+  opacity: 1;
+}
+
+.calepin-website-search input.calepin-website-search-input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+.calepin-website-search:hover input.calepin-website-search-input[type="search"],
+.calepin-website-search input.calepin-website-search-input[type="search"]:focus-visible {
+  border-color: var(--calepin-color-accent);
+  outline: none;
+  box-shadow: none;
+}
+
+.calepin-website-search:hover::before {
+  color: var(--calepin-color-text);
+}
+
+/* The suggestions below the navbar are replaced by the modal */
+.calepin-website-search-results {
+  display: none !important;
+}
+
+/* Magnifier button of the narrow screens: same shape and hover as the desktop button */
+.calepin-website-mobile-search-button {
+  border-radius: 8px;
+}
+
+.calepin-website-mobile-search-button:hover {
+  border-color: var(--calepin-color-accent);
+}
+
+/* Tables rebuilt by the `show table` rule of _lib/ui.typ: a CSS grid whose tracks are the
+   `columns` of the Typst table (`auto`, `fr`, fixed sizes). The rows only group the cells
+   (display: contents), the borders being drawn by the cells. Without `fr` column, the table
+   keeps the width of its content (Calepin: max-content, capped by the column, the cells
+   wrapping when needed); with one, it fills the column. */
+.calepin-website-main table.se-grid-table {
+  display: grid;
+}
+.calepin-website-main table.se-grid-table :is(thead, tbody, tr) {
+  display: contents;
+}
+.calepin-website-main table.se-grid-table.se-grid-fill {
+  width: 100%;
 }

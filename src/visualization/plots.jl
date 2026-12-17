@@ -51,6 +51,15 @@ Draw the Picard plot of `ip` (see [`picardplot`](@ref)) in an existing Makie `Ax
 
 **Outputs**
 - `ax` - `Makie.Axis`
+
+**Example**
+```julia
+using CairoMakie
+fig = Figure()
+ax = Axis(fig[1, 1], yscale = log10, title = "Picard plot")
+picardplot!(ax, ill_posedness(prob; R = σ² * I))
+fig
+```
 """
 function picardplot! end
 

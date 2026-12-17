@@ -77,7 +77,7 @@ criterion(::BayesEstimator, s, m) = t -> bayes_functional(s, exp(t))
 """
     lcurve_curvature(s, ℓ)
 
-Curvature of the L-curve in log-log scale (Hansen).
+Curvature of the L-curve in log-log scale (Hansen & O'Leary, 1993).
 
 **Inputs**
 - `s` - `NamedTuple`: spectral data `(γ, β2, δ0)`
@@ -85,6 +85,9 @@ Curvature of the L-curve in log-log scale (Hansen).
 
 **Outputs**
 - `κ` - `Real`: curvature
+
+**References**
+- P. C. Hansen, D. P. O'Leary. The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM Journal on Scientific Computing*, 14(6):1487–1503, 1993. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 """
 function lcurve_curvature(s, ℓ)
     (; γ, β2, δ0) = s
@@ -99,7 +102,7 @@ end
 """
     gcv_functional(s, ℓ, m)
 
-Generalized cross validation functional.
+Generalized cross validation functional (Golub, Heath & Wahba, 1979).
 
 **Inputs**
 - `s` - `NamedTuple`: spectral data `(γ, β2, δ0, nfree)`
@@ -108,6 +111,9 @@ Generalized cross validation functional.
 
 **Outputs**
 - `G` - `Real`: `‖y - Hu‖² / (m - nfree - Σ fᵢ)²`
+
+**References**
+- G. H. Golub, M. Heath, G. Wahba. Generalized cross-validation as a method for choosing a good ridge parameter. *Technometrics*, 21(2):215–223, 1979. [doi:10.1080/00401706.1979.10489751](https://doi.org/10.1080/00401706.1979.10489751)
 """
 function gcv_functional(s, ℓ, m)
     (; γ, β2, δ0, nfree) = s
@@ -118,7 +124,7 @@ end
 """
     bayes_functional(s, ℓ)
 
-Functional `J_MAP` of the Bayesian estimator (`reg_param_bayes`).
+Functional `J_MAP` of the Bayesian estimator (Pereira et al., 2015; port of `reg_param_bayes`).
 
 **Inputs**
 - `s` - `NamedTuple`: spectral data `(γ, β2)`
@@ -126,6 +132,9 @@ Functional `J_MAP` of the Bayesian estimator (`reg_param_bayes`).
 
 **Outputs**
 - `J` - `Real`: `Σ log(γᵢ² + ℓ²) + (M - 2) log(Σ |βᵢ|²/(γᵢ² + ℓ²) / M)`
+
+**References**
+- A. Pereira, J. Antoni, Q. Leclère. Empirical Bayesian regularization of the inverse acoustic problem. *Applied Acoustics*, 97:11–29, 2015. [doi:10.1016/j.apacoust.2015.03.008](https://doi.org/10.1016/j.apacoust.2015.03.008)
 """
 function bayes_functional(s, ℓ)
     (; γ, β2) = s
@@ -146,6 +155,9 @@ Heuristic initial parameter (Aucejo & De Smet, MSSP 2017): median of a geometric
 
 **Outputs**
 - `α0` - `Real`: initial regularization parameter
+
+**References**
+- M. Aucejo, O. De Smet. A multiplicative regularization for force reconstruction. *Mechanical Systems and Signal Processing*, 85:730–745, 2017. [doi:10.1016/j.ymssp.2016.09.011](https://doi.org/10.1016/j.ymssp.2016.09.011)
 """
 function select_parameter(::Heuristic, c::Union{DenseCache,BlockCache}, L::SmoothingOperator,
                           W::AbstractMatrix{<:Real})

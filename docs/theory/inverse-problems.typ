@@ -54,7 +54,7 @@ Each frequency can be solved independently, unless the prior couples them (see #
 
 In the time domain, the response is the convolution of the forces with the impulse responses $bold(h)_(i j)(t)$. With a sampling period $Delta t$, the discretized convolution reads:
 
-$ bold(y)(t_k) = sum_(l=1)^k bold(h)(t_k - t_l) bold(u)(t_l) Delta t, $
+$ bold(y)(t_k) = sum_(l=1)^k bold(h)(t_k - t_l) space.thin bold(u)(t_l) Delta t, $
 
 which defines a block lower-triangular Toeplitz matrix $bold(H) in bb(R)^(n_y n_t times n_u n_t)$ acting on $"vec"(bold(U))$, $bold(U) in bb(R)^(n_u times n_t)$ @Aucejo2019b.
 

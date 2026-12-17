@@ -3,7 +3,7 @@
 #show: math-html
 
 #set document(title: [Bayesian regularization])
-#metadata((description: "Hierarchical Bayesian model, optimal Bayesian regularization and relevance vector regression.")) <website-metadata>
+#metadata((description: "Hierarchical Bayesian model, optimal Bayesian regularization, relevance vector regression and full Bayesian inference.")) <website-metadata>
 
 #set math.equation(numbering: n => numbering("(1)", n), supplement: "Eq.")
 
@@ -99,16 +99,101 @@ With `R` the exact noise covariance, $tau_n = 1$; when only the relative varianc
 The relevance vector regression assigns *one Gaussian prior precision per component* of $bold(v) = bold(L u)$, in the spirit of sparse Bayesian learning and the relevance vector machine @Tipping2001. This automatic relevance determination (ARD) prior is selected by `solve(prob, Bayesian(ARD()))`, or `Bayesian(ARD(L = D))` with a smoothing operator:
 
 $
-p(v_i | tau_i) prop exp(-phi tau_i |v_i|^2), quad tau_i tilde cal(G)(tau_i|a, b),
+p(v_i | tau_i) prop exp(-phi tau_(s i) |v_i|^2), quad tau_i tilde cal(G)(tau_(s i)|a, b),
 $
 
 with $phi = 1 slash 2$ for real data and $phi = 1$ for complex data. The MAP alternates:
 
 $
-tau_i = (k slash 2 + a - 1) / (phi |v_i|^2 + b), quad
-bold(u) = (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(Lambda) bold(L))^(-1) bold(H)^sf(H) bold(y), quad bold(Lambda) = bold(tau) / tau_n,
+tau_(s i) = (k slash 2 + a - 1) / (phi |v_i|^2 + b), quad
+bold(u) = (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(Lambda) bold(L))^(-1) bold(H)^sf(H) bold(y), quad bold(Lambda) = bold(tau_s) / tau_n,
 $
 
-(and the update of $tau_n$ if estimated), where $k = 1$ for real and $k = 2$ for complex data and $bold(tau)$ is the vector of prior precisions. The precisions of the irrelevant components grow without bound, which drives them to zero: the prior is Gaussian component-wise, but the resulting estimate is sparse. The algorithm is initialized with $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$ @Kim2007.
+(and the update of $tau_n$ if estimated), where $k = 1$ for real and $k = 2$ for complex data and $bold(tau_s)$ is the vector of prior precisions. The precisions of the irrelevant components grow without bound, which drives them to zero: the prior is Gaussian component-wise, but the resulting estimate is sparse. The algorithm is initialized with $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$ @Kim2007.
+
+= Full Bayesian inference <full-bayesian>
+
+The MAP gives one value of each parameter. The full Bayesian inference explores instead the joint posterior $p(bold(u), tau_n, bold(tau_s), bold(q) | bold(y))$ by sampling it with a Markov chain Monte Carlo (MCMC) algorithm @Aucejo2018c: the chain gives the posterior median and credible intervals of the sources, and the posterior distributions of all the hyperparameters, shapes included. It is selected by the algorithm `Gibbs()`:
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Groups(r1 => Lq(0.5), r2 => Lq(2.0))), Gibbs(nsamples = 5000, burnin = 2000))
+sol.u       # posterior median
+sol.hyper.q # posterior medians of the shapes
+lo, up = credible_interval(sol)
+```
+
+== Hybrid Gibbs sampler
+
+A Gibbs sampler draws each parameter in turn from its *full conditional* distribution, i.e. its distribution given the current values of all the others. Thanks to the Gamma hyperpriors, which are conjugate to the generalized Gaussian and normal distributions, the full conditionals of the precisions are Gamma distributions. With the notations of the #link(<hyperparameter-updates>)[MAP updates] ($k = 1$, $phi_g = 1 slash q_g$, $c = 1 slash 2$, $nu = N slash 2$ for real data; $k = 2$, $phi_g = c = 1$, $nu = N$ for complex data), one iteration reads:
+
++ for each group, draw the shape $q_g$ from $p(q_g | bold(u), tau_(s,g)) prop p(bold(v)_g | tau_(s,g), q_g) space.hair p(q_g)$, whose negative logarithm is the objective of the MAP update of $q_g$;
++ for each group, draw $tau_(s,g) tilde cal(G)(a + k M_g slash q_g, space b + phi_g norm(bold(v)_g)_(q_g)^(q_g))$;
++ draw $tau_n tilde cal(G)(a + nu, space b + c norm(bold(y) - bold(H u))_2^2)$;
++ draw $bold(u)$ from $p(bold(u) | bold(y), tau_n, bold(tau_s), bold(q))$.
+
+The modes of the Gamma distributions of steps 2 and 3 are the MAP updates. Hyperparameters fixed in `Bayesian` are not drawn: with `q = Fixed()`, the sampler is that of the *extended* formulation of Ref.~@Aucejo2018c, and with fixed $tau_n$ and $bold(tau_s)$ that of its *standard* formulation.
+
+/ Shape parameters: the full conditional of $q_g$ is not a standard distribution. It is sampled by a Hamiltonian Monte Carlo (HMC) update @Neal2011: $q_g$ is the position of a particle of potential energy $U(q_g) = -log p(q_g | dots)$ and Gaussian momentum $p$, the Hamiltonian dynamics is integrated by the leapfrog scheme (`leapfrog` steps, gradient of $U$ in closed form, Eq.~(B.4) of Ref.~@Aucejo2018c), and the end point is accepted with probability $min(1, e^(-Delta H))$. The gradient drives the particle towards the high-probability region, which avoids the random walk of a Metropolis–Hastings update. The truncation of the hyperprior to `shape_bounds` is handled by reflecting the trajectory on the bounds. The step size is adapted during the burn-in towards an acceptance probability of 0.65.
+
+/ Sources: for $q_g != 2$, the full conditional of $bold(u)$ is not Gaussian either. As in Ref.~@Aucejo2018c, it is approximated by the Gaussian distribution centered on its mode $bold(mu)$, computed by the #link("algorithms.html")[IR algorithm] (warm-started from the previous mode), with the precision of the #link("uncertainty.html")[Gaussian approximation] of the IR fixed point:
+  $ bold(u) tilde cal(N)(bold(u) | hat(bold(u)), tau_n^(-1) (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D) bold(L))^(-1)), $
+  where $bold(D)$ gathers the weights of the last linear solve. The draw uses the same samplers as `posterior_samples` (Cholesky factor or perturbation–optimization). The inference is thus approximate for $q_g != 2$, and exact for Gaussian priors; an exact alternative is given below.
+
+#calepin.elements.callout(kind: "warning")[
+With estimated shapes, this approximation can make the shapes collapse on ill-posed problems. Where the mode $bold(mu)$ is close to zero, the IR weights $(q_g slash 2) space.thin max(epsilon, |v_i|)^(q_g - 2)$ are very large, so that the draws of $bold(u)$ are almost zero there. Many near-zero components then favour a smaller shape at the next draw of $q_g$, which makes the mode even sparser.
+
+On the beam of the #link("../tutorials/uncertainty.html")[uncertainty tutorial], the shape of the distributed region falls from 2 to about 0.3 whatever the starting point, while the sampler of the extended formulation (`q = Fixed()`) gives consistent credible intervals.
+
+Correcting the approximation by a Metropolis–Hastings step, with the Gaussian distribution as independence proposal, does not help: in this dimension, the proposals are almost never accepted. The same mechanism makes the chain keep the support of its starting point: chains started from different reconstructions can sample different distributions, each of them passing the Geweke test (see the #link("../tutorials/full-bayesian.html#starting-the-chain")[full Bayesian inference tutorial]). Check the chains of the shapes (`sol.posterior.q`), and keep several chains, whose $hat(R)$ reveals this dependence (see #link("#initialization-output-and-convergence")[below]), before trusting a complete inference.
+]
+
+=== Exact draws of the sources: scale mixture
+
+The approximation of the $bold(u)$-step can be avoided for any shape $0 < q_g <= 2$, by writing the generalized Gaussian prior as a *Gaussian scale mixture* @West1987 @Polson2014. With $alpha = q_g slash 2 in (0, 1]$, the function $t |-> e^(-t^alpha)$ is completely monotone; by Bernstein's theorem, it is the Laplace transform of the positive stable distribution of index $alpha$. Denoting by $S_alpha$ a positive random variable with this distribution, and by $f_alpha$ its density:
+$
+bb(E)[e^(-t S_alpha)] = integral_0^oo e^(-t s) f_alpha (s) dif s = e^(-t^alpha)
+$
+for $t >= 0$ ($S_(1 slash 2)$ is a Lévy variable, of density $f_(1 slash 2)(s) = e^(-1 slash (4 s)) slash (2 sqrt(pi) s^(3 slash 2))$; $S_1 = 1$).
+
+ Setting $t = kappa |v|^2$ with $kappa = (phi_g tau_(s,g))^(2 slash q_g)$, so that $t^alpha = phi_g tau_(s,g) |v|^(q_g)$, and $sigma = kappa space.thin s$:
+$ e^(-phi_g tau_(s,g) |v|^(q_g)) = integral_0^oo e^(-sigma |v|^2) g(sigma) dif sigma, $
+where $g$ is the density of $kappa space.thin S_alpha$, with Laplace transform $e^(-phi_g tau_(s,g) t^alpha)$. The prior is thus a mixture of Gaussian kernels in $|v|^2$, for real and circular complex data alike. One latent precision $sigma_i$ is introduced per component of $bold(v)_g$. Its full conditional, $p(sigma_i | v_i) prop e^(-sigma_i |v_i|^2) g(sigma_i)$, is an *exponentially tilted stable* distribution, and given $bold(sigma)$ the prior of $bold(v)_g$ is Gaussian, $prop exp(-sum_i sigma_i |v_i|^2)$, so that the full conditional of $bold(u)$ is *exactly* Gaussian:
+$ bold(u) tilde cal(N)(bold(mu)_sigma, tau_n^(-1) (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D)_sigma bold(L))^(-1)), quad D_(sigma,i) = sigma_i / (c tau_n), $
+with $bold(mu)_sigma$ the solution of the corresponding weighted Tikhonov problem.
+
+/ Tilted stable draws: the Laplace transform of $sigma_i$ is $exp(-phi_g tau_(s,g) ((lambda + t)^alpha - lambda^alpha))$, $lambda = |v_i|^2$, i.e. the $m$-th power of the same transform with $phi_g tau_(s,g) slash m$. $sigma_i$ is thus drawn as the sum of $m = ceil(phi_g tau_(s,g) |v_i|^(q_g))$ independent variables, each by rejection from $(phi_g tau_(s,g) slash m)^(1 slash alpha) S_alpha$ with acceptance probability $e^(-lambda x) >= e^(-1)$ on average (fast rejection @Hofert2011), $S_alpha$ being drawn by Kanter's representation @Kanter1975. Since $sum_i phi_g tau_(s,g) |v_i|^(q_g) approx k M_g slash q_g$ at the mode of $tau_(s,g)$, an iteration costs about $k M_g slash q_g$ stable draws per group.
+/ Special cases: for $q_g = 1$ ($alpha = 1 slash 2$), $w_i = 2 sigma_i$ follows the inverse Gaussian distribution $cal(I G)(tau_(s,g) slash |v_i|, tau_(s,g)^2)$, as in the Bayesian Lasso @Park2008 (circular complex: @Kyung2010), drawn directly; for $q_g = 2$, $sigma_i = phi_g tau_(s,g)$ and no latent variable is needed.
+/ Order of an iteration: the shapes (HMC), signal and noise precisions are drawn from their full conditionals given $bold(u)$, the latent variables being integrated out (the same as above), then $bold(sigma)$ and $bold(u)$: the block $(bold(sigma), bold(u))$ leaves $p(bold(u), bold(sigma) | tau_n, bold(tau_s), bold(q))$ invariant, so that the chain samples the exact posterior, complete formulation included. Each iteration costs one linear solve, instead of an IR loop.
+
+/ Joint draw of the shape and the signal precision: when both are estimated, $q_g$ is drawn (HMC) from its full conditional with $tau_(s,g)$ integrated out. With the Gamma hyperprior, $integral_0^oo tau^(alpha - 1) e^(-beta tau) dif tau = Gamma(alpha) slash beta^alpha$, $alpha = a + k M_g slash q_g$, $beta = b + phi_g norm(bold(v)_g)_(q_g)^(q_g)$, so that the potential energy becomes $M_g log Gamma(k slash q_g) - (k M_g slash q_g) log phi_g - (a + M_g - 1) log q_g + b_q q_g - log Gamma(alpha) + alpha log beta$; $tau_(s,g)$ is then drawn from its Gamma full conditional. This removes the posterior correlation between $q_g$ and $tau_(s,g)$.
+/ Scale moves: the transformation $bold(u)_g -> t bold(u)_g$, $tau_(s,g) -> t^(-q_g) tau_(s,g)$, $t > 0$, leaves the prior energy $phi_g tau_(s,g) norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$ invariant. Drawing $t$ from $pi(gamma_t (x)) |J_t| dif t slash t$, with $dif t slash t$ the Haar measure of the multiplicative group, leaves the posterior invariant (generalized Gibbs step @Liu2000). With $d_g$ the real dimension of $bold(u)_g$, $|J_t| = t^(d_g - q_g)$, and the density of $s = log t$ is $log p(s) = -c tau_n norm(bold(y) - bold(H) bold(u)(e^s))^2 - b tau_(s,g) e^(-q_g s) + (d_g - k M_g - q_g (a - 1) - q_g) s$, where the squared residual is a quadratic polynomial in $t$ (three residual evaluations); $s$ is drawn by slice sampling. The move displaces $bold(u)_g$ and $tau_(s,g)$ together along the ridge of the centred parameterization. It requires disjoint regions $bold(u)_g$, which is the case of `Groups`.
+
+#calepin.elements.callout(kind: "note")[
+On the beam of the #link("../tutorials/full-bayesian.html")[full Bayesian inference tutorial], the posterior of the shape of a group of point forces piles up against the lower bound of `shape_bounds`: about a third of the draws lie within 0.01 of it, whatever the bound. The shape is not identified below about 0.1, and its credible interval mostly reflects the bound. Lowering the bound also slows down the mixing: when $q_g -> 0$, the latent precisions of the near-zero components become extreme and pin them, so that the effective sample sizes of $q_g$ and $tau_(s,g)$ fall from several hundreds (bound 0.05, the default, as in Ref.~@Aucejo2019a) to a few tens (bound 0.01) for 20 000 iterations. Check `sol.hyper.ess_q` and `sol.hyper.ess_τs`.
+]
+
+This sampler is selected by `Gibbs(u_step = ScaleMixture())`; it requires $0 < q_g <= 2$ (and `shape_bounds` within $(0, 2]$ for estimated shapes). The default, `u_step = ModeApproximation()`, keeps the sampler of Ref.~@Aucejo2018c.
+
+```julia
+#| eval: false
+alg = Gibbs(u_step = ScaleMixture(), nsamples = 5000, burnin = 1000)
+sol = solve(prob, Bayesian(Groups(r1 => Lq(0.5), r2 => Lq(2.0)); q = Fixed()), alg)
+sol = solve(prob, Bayesian(Lq(1.0)), alg) # shapes estimated
+```
+
+The exact posterior differs from the Gaussian approximation in two ways. Its credible intervals are wider, since the approximation gives almost zero variances to the components of the mode close to zero. And its median is not sparse: the posterior median of a sparsity-promoting prior spreads over the components that the data do not determine, unlike its MAP. With estimated shapes on ill-posed problems, the exact posterior of the shapes is also wider and less sparse than the chains of the approximate sampler, which depend on their starting point.
+
+With an `ARD` prior, the same scheme draws the element-wise precisions $tau_(s i) tilde cal(G)(a + k slash 2, space b + phi |v_i|^2)$, then $tau_n$, then $bold(u)$, whose full conditional is exactly Gaussian (the prior is Gaussian component-wise): all the conditionals are standard and the sampler is exact.
+
+== Initialization, output and convergence
+
+/ Initialization: the chain starts from the solution of any formulation, given by the keyword `init` of `solve` (a formulation, solved first, or an `InverseSolution`): its $bold(u)$ and noise precision `hyper.τn` give $bold(u)^((0))$ and $tau_n^((0))$, the signal precisions start at the mode of their full conditional given $bold(u)^((0))$ and the shapes $q_g^((0))$ of the prior. By default, as in Ref.~@Aucejo2018c, the chain starts from the MAP of the formulation with the shapes fixed at the values $q_g^((0))$ of the prior (`q = Fixed()`), or from the relevance vector regression for an `ARD` prior. The shapes are not estimated at this stage: with estimated shapes, the MAP can be a degenerate mode ($bold(u) approx 0$, $q_g$ at its lower bound). The chain does not easily leave the neighborhood of its starting point: a smooth start (e.g. a Tikhonov solution) can keep it away from a sparse solution during the whole burn-in.
+
+/ Several chains: `Gibbs(; nchains)` (4 by default) runs several chains in parallel, on the Julia threads. The first one starts as above; each other one starts from an over-dispersed perturbation of it @Gelman1992, $bold(u)^((0)) + s bold(z)$, $bold(z) tilde cal(N)(bold(0), bold(I))$, with $s$ such that $norm(bold(H) s bold(z))^2 = N slash tau_n^((0))$ (one noise level of additional misfit, whatever the sparsity of the start), and $tau_n^((0)) e^zeta$, $zeta tilde cal(N)(0, 1)$. The perturbation changes the support of a sparse start, while keeping a reasonable fit of the data: a larger one can drive a chain into the degenerate state $bold(u) approx bold(0)$, $tau_(s,g) -> oo$, $tau_n approx N slash norm(bold(y))^2$, which it does not leave. A vector `init` gives instead one starting point per chain. Each chain has its own random number generator, seeded from `Gibbs(; rng)`, so that the result does not depend on the number of threads.
+
+/ Output: the first `burnin` iterations of each chain are discarded, then one iteration every `thin` is kept until `nsamples` draws. The draws of the chains are pooled: `sol.u` is the posterior median (entry by entry, real and imaginary parts separately for complex data), `sol.hyper` holds the posterior medians of $tau_n$, $bold(tau_s)$ and $bold(q)$, and `sol.posterior` the chains, one after the other. `posterior_std`, `posterior_covariance`, `posterior_samples` and `credible_interval` then use the draws of the chain instead of the Gaussian approximation.
+
+/ Convergence: three diagnostics of each sampled hyperparameter are returned in `sol.hyper`, following Ref.~@Vehtari2021. Each chain is split in two halves, so that a trend within a chain shows as a disagreement between chains, and the draws are replaced by the normal scores of their ranks, $Phi^(-1)((r - 3 slash 8) slash (S + 1 slash 4))$ ($r$: rank among the $S$ draws), which makes the diagnostics robust to heavy tails. The *potential scale reduction* `rhat_*` @Gelman1992 compares the variance $W$ within the $m$ split chains of length $n$ with the variance $B slash n$ of their means: $hat(R) = sqrt(((n - 1) slash n space W + B slash n) slash W)$, the maximum of its values for the rank-normalized draws (bulk) and for the folded draws $|x - "median"|$ (tail). $hat(R) approx 1$ for chains that sample the same distribution; with several chains, `sol.converged` requires $hat(R) < 1.01$ for every sampled hyperparameter. The *effective sample size* `ess_*` is the number of independent draws carrying the same information as the correlated chains, $N slash tau$, with $tau = -1 + 2 sum_k (hat(rho)_(2k) + hat(rho)_(2k+1))$ computed from the autocorrelations $hat(rho)_t$ combined over the chains (sum truncated and made monotone by Geyer's initial positive sequence). The *Geweke z-score* `geweke_*` (of the worst chain) compares the means of the first 10 % and of the last 50 % of a chain @Geweke1992: it is the convergence criterion of a single chain ($abs(z) < 2$), which cannot reveal a dependence on the starting point. `solve` warns when the criterion fails or an effective sample size is below 100: a longer burn-in or chain is then needed, or the chains sample different regions of the posterior. Frequency-by-frequency problems run their chains independently at each frequency, in parallel, and the warning gathers the frequencies concerned.
 
 #bibliography("/refs.bib", title: [References], style: "ieee")

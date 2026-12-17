@@ -21,6 +21,13 @@ Result of [`ill_posedness`](@ref) for one linear system `y = H u + n` (the white
 - `nullity` - `Int`: dimension of the null space, `nu - numerical_rank`: components of the unknown that do not affect the data at all
 - `decay_rate` - `Float64`: degree `α` of the polynomial decay `σᵢ ≈ σ₁ i^(-α)` (least-squares fit over the numerical rank)
 - `severity` - `Symbol`: `:mild` (`α ≤ 1`), `:moderate` (`α > 1`) or `:severe` (the singular values decay faster than polynomially: an exponential `σᵢ ≈ σ₁ e^(-μ i)` fits better)
+
+**Example**
+```julia
+ip = ill_posedness(prob; R = σ² * I)
+ip.condition_number, ip.numerical_rank, ip.severity
+ip.picard_satisfied, ip.picard_index
+```
 """
 struct IllPosedness
     σ::Vector{Float64}
@@ -76,21 +83,23 @@ ill_posedness(H::AbstractMatrix, y::AbstractVector; kw...) = ill_posedness(Inver
 function ill_posedness(prob::InverseProblem; R = nothing, window::Integer = 5, τ::Real = 2)
     (window >= 1 && isodd(window)) || throw(ArgumentError("window must be a positive odd integer"))
     τ > 0 || throw(ArgumentError("τ must be positive"))
-    σ2 = noise_variances(R, prob.y)
-    return analyze_operator(prob.H, prob.y, σ2, window, float(τ))
+    noise = noise_model(R, prob.y)
+    return analyze_operator(prob.H, prob.y, noise, window, float(τ))
 end
 
-function analyze_operator(op::Union{DenseOperator,SparseOperator}, y, σ2, window, τ)
-    H, b = Matrix(op.H), collect(vec(y))
-    whiten!(H, b, σ2)
-    return analyze_system(H, b, σ2 !== nothing, window, τ)
+function analyze_operator(op::Union{DenseOperator,SparseOperator}, y, noise, window, τ)
+    T = promote_type(eltype(op.H), eltype(y), Float64)
+    H, b = Matrix{T}(op.H), Vector{T}(vec(y))
+    whiten!(H, b, noise)
+    return analyze_system(H, b, noise !== nothing, window, τ)
 end
 
-function analyze_operator(op::BlockDiagonalOperator, y, σ2, window, τ)
+function analyze_operator(op::BlockDiagonalOperator, y, noise, window, τ)
     return map(eachindex(op.blocks)) do j
-        H, b = Matrix(op.blocks[j]), collect(y[:, j])
-        whiten!(H, b, σ2 === nothing ? nothing : σ2[:, j])
-        analyze_system(H, b, σ2 !== nothing, window, τ)
+        T = promote_type(eltype(op.blocks[j]), eltype(y), Float64)
+        H, b = Matrix{T}(op.blocks[j]), Vector{T}(y[:, j])
+        whiten!(H, b, sample_noise(noise, j, size(y, 1)))
+        analyze_system(H, b, noise !== nothing, window, τ)
     end
 end
 

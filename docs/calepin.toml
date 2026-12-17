@@ -111,6 +111,9 @@ title = "Tutorials"
   [[sidebar.section.item]]
   target = "tutorials/uncertainty.typ"
 
+  [[sidebar.section.item]]
+  target = "tutorials/full-bayesian.typ"
+
 [[sidebar.section]]
 title = "Theory"
 

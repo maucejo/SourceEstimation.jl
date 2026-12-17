@@ -162,7 +162,7 @@ bayes = last(sols[end])
 bayes.hyper
 ```
 
-The estimated shape parameter is close to the lower bound of its search interval (`shape_bounds = (0.01, 2.0)`): the data are best explained by a very sparse field.
+The estimated shape parameter is close to the lower bound of its search interval (`shape_bounds = (0.05, 2.0)`): the data are best explained by a very sparse field.
 
 = Summary
 

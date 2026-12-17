@@ -31,39 +31,42 @@ Internal functions are not part of the public API and may change without notice.
   align: left,
   table.header([*Name*], [*Kind*], [*Section*], [*Summary*]),
   [#link(<api-InverseProblem>)[`InverseProblem`]], [type], [Problem], [Linear inverse problem `y = H u + n`.],
-  [#link(<api-Lq>)[`Lq`]], [type], [Regularization terms], [`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` — equivalently, a generalized Gaussian prior of shape `q`.],
+  [#link(<api-Lq>)[`Lq`]], [type], [Regularization terms], [`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` - equivalently, a generalized Gaussian prior of shape `q` (Aucejo, JSV 2014).],
   [#link(<api-Lpq>)[`Lpq`]], [type], [Regularization terms], [Mixed `ℓp,q` regularization term for matrix unknowns (rows = reconstruction points, columns = frequencies or time samples):],
   [#link(<api-ARD>)[`ARD`]], [type], [Regularization terms], [Automatic Relevance Determination prior of the #link(<api-Bayesian>)[`Bayesian`] formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.],
-  [#link(<api-Groups>)[`Groups`]], [type], [Regularization terms], [Group (region-wise) regularization `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`.],
+  [#link(<api-Groups>)[`Groups`]], [type], [Regularization terms], [Group (region-wise) regularization, or local priors (Aucejo & De Smet, MSSP 2016), `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`.],
   [#link(<api-fd_weights>)[`fd_weights`]], [function], [Smoothing operators], [Finite-difference weights on a uniform grid (port of `ufdwt`, G. von Winckel).],
   [#link(<api-diff_operator>)[`diff_operator`]], [function], [Smoothing operators], [Finite-difference operator of a 1D uniform grid of `n` points (port of `Dx_1D`).],
   [#link(<api-space_sample_operator>)[`space_sample_operator`]], [function], [Smoothing operators], [Operator of a vectorized space–frequency or space–time problem, acting on `u = vec(U)` (`U`: `nu × ns`, rows = reconstruction points, columns = frequencies or time samples):],
   [#link(<api-sample_rows>)[`sample_rows`]], [function], [Smoothing operators], [Indices, in a vectorized problem `u = vec(U)` (`U`: `nu × ns`), of the points `rows` at all the frequencies or time samples (port of `define_group_mixed`).],
   [#link(<api-Additive>)[`Additive`]], [type], [Formulations], [Additive regularization],
-  [#link(<api-Multiplicative>)[`Multiplicative`]], [type], [Formulations], [Multiplicative regularization — no regularization parameter to tune beforehand:],
-  [#link(<api-Bayesian>)[`Bayesian`]], [type], [Formulations], [Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:],
+  [#link(<api-Multiplicative>)[`Multiplicative`]], [type], [Formulations], [Multiplicative regularization (Aucejo & De Smet, MSSP 2017, 2018) — no regularization parameter to tune beforehand:],
+  [#link(<api-Bayesian>)[`Bayesian`]], [type], [Formulations], [Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:],
   [#link(<api-Estimated>)[`Estimated`]], [type], [Formulations], [Marks a hyperparameter of the #link(<api-Bayesian>)[`Bayesian`] formulation as optimized jointly with the solution (MAP of its full conditional distribution).],
   [#link(<api-Fixed>)[`Fixed`]], [type], [Formulations], [Keeps the shape parameters `q_g` of the #link(<api-Bayesian>)[`Bayesian`] formulation at the values given in the prior (`Lq(q_g)`).],
-  [#link(<api-LCurve>)[`LCurve`]], [type], [Parameter choice rules], [L-curve principle: the parameter maximizing the curvature of the L-curve.],
-  [#link(<api-GCV>)[`GCV`]], [type], [Parameter choice rules], [Generalized Cross Validation.],
-  [#link(<api-BayesEstimator>)[`BayesEstimator`]], [type], [Parameter choice rules], [Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al.).],
+  [#link(<api-LCurve>)[`LCurve`]], [type], [Parameter choice rules], [L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter maximizing the curvature of the L-curve.],
+  [#link(<api-GCV>)[`GCV`]], [type], [Parameter choice rules], [Generalized Cross Validation (Golub, Heath & Wahba, Technometrics 1979).],
+  [#link(<api-BayesEstimator>)[`BayesEstimator`]], [type], [Parameter choice rules], [Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al., Appl. Acoust. 2015).],
   [#link(<api-Heuristic>)[`Heuristic`]], [type], [Parameter choice rules], [Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 2017): the geometric mean of the extreme admissible values derived from the (generalized) singular values of `(H, L)`.],
   [#link(<api-LambdaMax>)[`LambdaMax`]], [type], [Parameter choice rules], [Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007).],
   [#link(<api-IR>)[`IR`]], [type], [Algorithms], [Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020).],
   [#link(<api-MAP>)[`MAP`]], [type], [Algorithms], [Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019).],
+  [#link(<api-Gibbs>)[`Gibbs`]], [type], [Algorithms], [Full Bayesian inference of the hierarchical model of #link(<api-Bayesian>)[`Bayesian`] (Aucejo & De Smet, MSSP 2018).],
+  [#link(<api-ModeApproximation>)[`ModeApproximation`]], [type], [Algorithms], [Draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler as in Aucejo & De Smet (MSSP 2018, Eqs. (34)–(36)), default: Gaussian approximation of its full conditional at its mode, computed by the IR algorithm, with the precision `τn (Hᴴ H + Lᴴ D L)` of the last IR solve.],
+  [#link(<api-ScaleMixture>)[`ScaleMixture`]], [type], [Algorithms], [Exact draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler, by data augmentation.],
   [#link(<api-solve>)[`solve`]], [function], [Resolution], [Solve the inverse problem `prob` with the given regularization `formulation`.],
   [#link(<api-InverseSolution>)[`InverseSolution`]], [type], [Resolution], [Result of #link(<api-solve>)[`solve`].],
-  [#link(<api-posterior_std>)[`posterior_std`]], [function], [Uncertainty quantification], [Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Q⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Q⁻¹` is never formed.],
-  [#link(<api-posterior_covariance>)[`posterior_covariance`]], [function], [Uncertainty quantification], [Posterior covariance `Q⁻¹` of the solution, computed from the factorization of the precision.],
-  [#link(<api-posterior_samples>)[`posterior_samples`]], [function], [Uncertainty quantification], [Samples of the Gaussian approximation of the posterior `N(u, Q⁻¹)` (circular complex normal for complex unknowns), with `Q = τn A`, `A = Hᴴ H + Lᴴ D L`.],
+  [#link(<api-posterior_std>)[`posterior_std`]], [function], [Uncertainty quantification], [Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Τ⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Τ⁻¹` is never formed.],
+  [#link(<api-posterior_covariance>)[`posterior_covariance`]], [function], [Uncertainty quantification], [Posterior covariance `Τ⁻¹` of the solution, computed from the factorization of the precision.],
+  [#link(<api-posterior_samples>)[`posterior_samples`]], [function], [Uncertainty quantification], [For the full Bayesian inference (#link(<api-Gibbs>)[`Gibbs`]), the samples are the draws of the Markov chain (after burn-in): all of them by default, or `nsamples` evenly spaced draws.],
   [#link(<api-credible_interval>)[`credible_interval`]], [function], [Uncertainty quantification], [Bayesian credible interval of each entry of the solution, estimated by sampling the posterior (#link(<api-posterior_samples>)[`posterior_samples`]): empirical quantiles `(1 - level)/2` and `(1 + level)/2` of the samples, entry by entry.],
   [#link(<api-ill_posedness>)[`ill_posedness`]], [function], [Ill-posedness], [Indicators of the ill-posedness of the linear inverse problem `y = H u + n`, computed from the singular value decomposition `H = Σᵢ σᵢ vᵢ wᵢᴴ` and the Fourier coefficients of the data `βᵢ = |vᵢᴴ y|`, whose least-squares solution reads `u_LS = Σᵢ (vᵢᴴ y / σᵢ) wᵢ`.],
   [#link(<api-IllPosedness>)[`IllPosedness`]], [type], [Ill-posedness], [Result of #link(<api-ill_posedness>)[`ill_posedness`] for one linear system `y = H u + n` (the whitened one when the noise covariance is given).],
   [#link(<api-picardplot>)[`picardplot`]], [function], [Visualization], [Picard plot of an inverse problem: singular values `σᵢ` of the (whitened) operator, Fourier coefficients of the data `βᵢ = |vᵢᴴ y|` and ratio `β̄ᵢ / σᵢ` of the smoothed coefficients to the singular values (field `βm` of the analysis), against the index `i` (integer ticks), on a logarithmic scale, with the noise level `η` (dashed line) and the Picard index (dotted line).],
   [#link(<api-picardplot-bang>)[`picardplot!`]], [function], [Visualization], [Draw the Picard plot of `ip` (see #link(<api-picardplot>)[`picardplot`]) in an existing Makie `Axis`; its `y` scale is set to `log10` if it is not already logarithmic.],
-  [#link(<api-relative_error>)[`relative_error`]], [function], [Performance indicators], [Relative error (trueness) of the reconstruction `u` with respect to the reference `uref`, in percent:],
+  [#link(<api-relative_error>)[`relative_error`]], [function], [Performance indicators], [Relative error (trueness, in the sense of ISO 5725) of the reconstruction `u` with respect to the reference `uref`, in percent:],
   [#link(<api-correlation>)[`correlation`]], [function], [Performance indicators], [Correlation (cosine similarity of shape) between the reconstruction `u` and the reference `uref`, in percent:],
-  [#link(<api-precision_metric>)[`precision_metric`]], [function], [Performance indicators], [Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Q`): root mean posterior variance of the `n` unknowns,],
+  [#link(<api-precision_metric>)[`precision_metric`]], [function], [Performance indicators], [Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Τ`): root mean posterior variance of the `n` unknowns,],
   [#link(<api-accuracy_metric>)[`accuracy_metric`]], [function], [Performance indicators], [Accuracy of the estimate, in the sense of ISO 5725 (trueness and precision combined): root mean squared error, per unknown, of the posterior distribution `N(u, Σ)` with respect to the reference,],
   [#link(<api-performance_ratio>)[`performance_ratio`]], [function], [Performance indicators], [Overall performance of several methods compared on several indicators: geometric mean, over the indicators, of the ratio between the indicator of each method and the best one,],
 )
@@ -91,9 +94,9 @@ Linear inverse problem `y = H u + n`. The layout of the unknown depends on the t
   align: left,
   table.header([*`H`*], [*`y`*], [*unknown `u`*], [*use case*]),
   [`AbstractMatrix` (`ny × nu`)], [`AbstractVector`], [vector (`nu`)], [one frequency],
-  [`AbstractVector` of `ny × nu` matrices], [`AbstractMatrix` (`ny × nf`)], [matrix `nu × nf`], [space–frequency],
-  [`AbstractArray{T,3}` (`ny × nu × nf`)], [`AbstractMatrix` (`ny × nf`)], [matrix `nu × nf`], [space–frequency],
-  [`AbstractMatrix` (`ny·nt × nu·nt`)], [`AbstractMatrix` (`ny × nt`)], [matrix `nu × nt`], [space–time],
+  [`AbstractVector` of `ny × nu` matrices], [`AbstractMatrix` (`ny × nf`)], [matrix `(nu × nf)`], [space–frequency],
+  [`AbstractArray{T,3}` (`ny × nu × nf`)], [`AbstractMatrix` (`ny × nf`)], [matrix `(nu × nf)`], [space–frequency],
+  [`AbstractMatrix` (`ny·nt × nu·nt`)], [`AbstractMatrix` (`ny × nt`)], [matrix `(nu × nt)`], [space–time],
   [`AbstractSparseMatrix`], [`AbstractVector` or `AbstractMatrix`], [as above], [assembled problem (e.g. vectorized space–frequency problem with coupled frequencies)],
 )
 
@@ -107,6 +110,18 @@ Rows of the unknown always correspond to reconstruction points, so that #link(<a
 *Outputs*
 
 - `prob` - `InverseProblem`: the inverse problem, to be passed to #link(<api-solve>)[`solve`]
+
+*Example*
+
+```julia
+#| eval: false
+H, y = randn(20, 30), randn(20) # one frequency: u is a vector of 30 entries
+prob = InverseProblem(H, y)
+
+Hs = [randn(ComplexF64, 20, 30) for _ in 1:50] # space–frequency: one FRF matrix per frequency
+Y = randn(ComplexF64, 20, 50)
+prob = InverseProblem(Hs, Y) # u is a 30 × 50 matrix
+```
 
 ]
 
@@ -126,7 +141,7 @@ Priors on the sources: ℓq norms, mixed norms, ARD prior and region-wise groups
 Lq(q; L = I)
 ```
 
-`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` — equivalently, a generalized Gaussian prior of shape `q`. `q = 2` promotes distributed (smooth) sources (Tikhonov), `q ≤ 1` localized (sparse) sources (`q = 1`: LASSO). For a matrix unknown `U`, `L` acts on the rows (reconstruction points: `L U`) and the norm is taken entry-wise.
+`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` - equivalently, a generalized Gaussian prior of shape `q` (Aucejo, JSV 2014). `q = 2` promotes distributed (smooth) sources (Tikhonov), `q ≤ 1` localized (sparse) sources (`q = 1`: LASSO). For a matrix unknown `U`, `L` acts on the rows (reconstruction points: `L U`) and the norm is taken entry-wise.
 
 *Inputs*
 
@@ -136,6 +151,20 @@ Lq(q; L = I)
 *Outputs*
 
 - `term` - `Lq`: regularization term
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = GCV())) # Tikhonov
+sol = solve(prob, Multiplicative(Lq(1.0)))      # localized sources
+D = diff_operator(30, 1)                        # distributed sources: smoothness prior
+sol = solve(prob, Multiplicative(Lq(2.0; L = D)))
+```
+
+*References*
+
+- M. Aucejo. Structural source identification using a generalized Tikhonov regularization. _Journal of Sound and Vibration_, 333(22):5693–5707, 2014. #link("https://doi.org/10.1016/j.jsv.2014.06.027")[doi:10.1016/j.jsv.2014.06.027]
 
 ]
 
@@ -157,7 +186,7 @@ Mixed `ℓp,q` regularization term for matrix unknowns (rows = reconstruction po
 R(U) = ‖L U Lcᵀ‖_{p,q}^q = Σᵢ (Σⱼ |(L U Lcᵀ)ᵢⱼ|^p)^(q/p)
 ```
 
-`L` acts on the rows (space, `Ls` in MSSP 2018) and `Lc` on the columns (frequencies / time samples, `Lf` in MSSP 2018, Eqs. (10)–(15): global operator `kron(Lc, L)` on `vec(U)`), e.g. `Lc = diff_operator(nf, 1; h = Δf)` to promote the continuity of the spectra. An operator on the columns couples the samples in the linear systems: the problem is then assembled and solved as a whole with sparse Cholesky factorizations.
+`L` acts on the rows (space, `Ls` in MSSP 2018) and `Lc` on the columns (frequencies / time samples, `Lf` in MSSP 2018, Eqs. (10)–(15): global operator `kron(Lc, L)` on `vec(U)`), e.g. `Lc = diff_operator(nf, 1; h = Δf)` to promote the continuity of the spectra. Mixed norms are used for space–frequency (Aucejo & De Smet, MSSP 2018) and space–time (Aucejo et al., MSSP 2019) reconstructions, and solved by the IR algorithm of Aucejo & De Smet (MSSP 2020). An operator on the columns couples the samples in the linear systems: the problem is then assembled and solved as a whole with sparse Cholesky factorizations.
 
 For a *vectorized* problem (`u = vec(U)`, see #link(<api-space_sample_operator>)[`space_sample_operator`] and #link(<api-sample_rows>)[`sample_rows`]), `samples` gives the number of columns of `L u`: the vector `L u` of the group is reshaped (column-major, i.e. points fastest) into a `(length(L u)/samples) × samples` matrix before computing the mixed norm. With `L = space_sample_operator(n, ns; Lc = Ls)`, `samples = size(Ls, 1)`; with `L = I`, `samples = ns`.
 
@@ -172,6 +201,22 @@ For a *vectorized* problem (`u = vec(U)`, see #link(<api-space_sample_operator>)
 *Outputs*
 
 - `term` - `Lpq`: regularization term
+
+*Example*
+
+```julia
+#| eval: false
+prob = InverseProblem(Hs, Y)                            # space–frequency problem, U: nu × nf
+sol = solve(prob, Multiplicative(Lpq(2, 0.5)))          # ℓ2 over the frequencies, ℓ0.5 over the points
+Lf = diff_operator(size(Y, 2), 1)                       # smoothness along the frequencies
+sol = solve(prob, Multiplicative(Lpq(2, 0.5; Lc = Lf))) # assembled problem
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A space-frequency multiplicative regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 104:1–18, 2018. #link("https://doi.org/10.1016/j.ymssp.2017.10.027")[doi:10.1016/j.ymssp.2017.10.027]
+- M. Aucejo, O. De Smet, J.-F. Deü. On a space-time regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 118:549–567, 2019. #link("https://doi.org/10.1016/j.ymssp.2018.09.002")[doi:10.1016/j.ymssp.2018.09.002]
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. _Mechanical Systems and Signal Processing_, 140:106887, 2020. #link("https://doi.org/10.1016/j.ymssp.2020.106887")[doi:10.1016/j.ymssp.2020.106887]
 
 ]
 
@@ -190,7 +235,7 @@ ARD(; L = I)
 Automatic Relevance Determination prior of the #link(<api-Bayesian>)[`Bayesian`] formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.
 
 ```
-p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 real, 1 complex)
+p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),  τ_i ~ Gamma(a, b) (φ = 1/2 real, 1 complex)
 ```
 
 `Bayesian(ARD())` is the Relevance Vector Regression (Tipping, JMLR 2001). The prior is Gaussian component-wise, but the precisions of the irrelevant components grow without bound, so that the estimate is sparse. Unlike #link(<api-Lq>)[`Lq`], it has no shape parameter and is not available for the additive and multiplicative formulations.
@@ -202,6 +247,18 @@ p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 re
 *Outputs*
 
 - `term` - `ARD`: prior, to be passed to #link(<api-Bayesian>)[`Bayesian`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(ARD()))     # relevance vector regression
+sol.hyper.τs                           # prior precision of each component
+```
+
+*References*
+
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. _Journal of Machine Learning Research_, 1:211–244, 2001.
 
 ]
 
@@ -217,7 +274,7 @@ p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 re
 Groups(rows₁ => term₁, rows₂ => term₂, ...)
 ```
 
-Group (region-wise) regularization `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`. The groups must form a partition of the rows.
+Group (region-wise) regularization, or local priors (Aucejo & De Smet, MSSP 2016), `R(u) = Σ_g R_g(L_g u_g)`, where `u_g` gathers the rows `rows_g` of the unknown and `L_g` is the operator `L` of `term_g`. The groups must form a partition of the rows.
 
 ```julia
 #| eval: false
@@ -231,6 +288,19 @@ Groups(inner => Lq(0.5), boundary => Lq(2.0; L = D₂))
 *Outputs*
 
 - `G` - `Groups`: group regularization term
+
+*Example*
+
+```julia
+#| eval: false
+G = Groups(1:10 => Lq(1.0), 11:30 => Lq(2.0; L = diff_operator(20, 1)))
+sol = solve(prob, Multiplicative(G))                        # one parameter for all the groups
+sol = solve(prob, Multiplicative(G; multiparameter = true)) # one parameter per group
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. Bayesian source identification using local priors. _Mechanical Systems and Signal Processing_, 66–67:120–136, 2016. #link("https://doi.org/10.1016/j.ymssp.2015.05.004")[doi:10.1016/j.ymssp.2015.05.004]
 
 ]
 
@@ -262,6 +332,14 @@ Finite-difference weights on a uniform grid (port of `ufdwt`, G. von Winckel). E
 
 - `W` - `Matrix{Float64}`: `npts × npts` weight matrix
 
+*Example*
+
+```julia
+#| eval: false
+W = fd_weights(0.1, 3, 1) # 3-point schemes of the first derivative, h = 0.1
+W[2, :]                   # centered scheme: [-5.0, 0.0, 5.0]
+```
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -292,6 +370,15 @@ Finite-difference operator of a 1D uniform grid of `n` points (port of `Dx_1D`).
 
 - `L` - `SparseMatrixCSC{Float64}`: finite-difference operator
 
+*Example*
+
+```julia
+#| eval: false
+D1 = diff_operator(50, 1; h = 0.02) # centered first derivative, 50 × 50
+D2 = diff_operator(50, 2)           # second differences of the interior points, 48 × 50
+D4 = diff_operator(50, 2; npts = 5) # centered 5-point second derivative, 50 × 50
+```
+
 #html.elem("hr", attrs: (class: "se-api-sep"))
 
 ```julia
@@ -313,6 +400,16 @@ Finite-difference operator along the direction `dir` of a structured point cloud
 
 - `L` - `SparseMatrixCSC{Float64}`: finite-difference operator — `n × n` for a centered scheme (row `i`: derivative at point `i`), `(n - order × nlines) × n` for a minimal scheme (`npts = order + 1`)
 
+*Example*
+
+```julia
+#| eval: false
+xs, ys = range(0, 1, length = 5), range(0, 0.5, length = 3)
+coords = [repeat(xs, 3) repeat(ys, inner = 5)] # 15 points of a 5 × 3 grid
+Dx = diff_operator(coords, 1)                  # first derivative along x, 15 × 15
+Dyy = diff_operator(coords, 2; order = 2)      # second differences along y, 5 × 15
+```
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -331,7 +428,7 @@ Operator of a vectorized space–frequency or space–time problem, acting on `u
 
 ```julia
 #| eval: false
-L = kron(Lc, L),    L * vec(U) = vec(L * U * transpose(Lc))
+L = kron(Lc, L),  L * vec(U) = vec(L * U * transpose(Lc))
 ```
 
 - `Lc = Lf`, `L = I`: smoothing along the frequencies / time samples at each point (e.g. `Lf = diff_operator(ns, 1; h = Δf)`);
@@ -348,6 +445,21 @@ L = kron(Lc, L),    L * vec(U) = vec(L * U * transpose(Lc))
 *Outputs*
 
 - `L` - `SparseMatrixCSC`: operator of size `(size(Lc, 1)·size(L, 1)) × (ns·nu)`
+
+*Example*
+
+```julia
+#| eval: false
+nu, ns = 30, 50
+U = randn(nu, ns)
+Lf = diff_operator(ns, 1)
+L = space_sample_operator(nu, ns; Lc = Lf) # derivative along the frequencies at each point
+L * vec(U) ≈ vec(U * transpose(Lf))        # true
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A space-frequency multiplicative regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 104:1–18, 2018. #link("https://doi.org/10.1016/j.ymssp.2017.10.027")[doi:10.1016/j.ymssp.2017.10.027]
 
 ]
 
@@ -375,6 +487,18 @@ Indices, in a vectorized problem `u = vec(U)` (`U`: `nu × ns`), of the points `
 
 - `idx` - `Vector{Int}`: indices `rows[k] + (j - 1) nu`, `k` fastest, `j = 1:ns`
 
+*Example*
+
+```julia
+#| eval: false
+nu, ns = 30, 50
+idx = sample_rows(1:10, nu, ns) # points 1:10 at the 50 frequencies, in vec(U)
+Lg = space_sample_operator(10, ns; Lc = diff_operator(ns, 1))
+G = Groups(idx => Lq(1.0; L = Lg), setdiff(1:nu * ns, idx) => Lq(2.0))
+H = blockdiag(sparse.(Hs)...)   # assembled space–frequency operator (SparseArrays)
+sol = solve(InverseProblem(H, vec(Y)), Multiplicative(G))
+```
+
 ]
 
 = Formulations
@@ -399,7 +523,7 @@ Additive regularization
 û = argmin ‖y - Hu‖²_{R⁻¹} + Σ_g λ_g R_g(L_g u_g)
 ```
 
-`Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, #link(<api-Groups>)[`Groups`] the group generalized Tikhonov regularization.
+`Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, #link(<api-Groups>)[`Groups`] the group generalized Tikhonov regularization (Aucejo, JSV 2014).
 
 *Inputs*
 
@@ -409,6 +533,20 @@ Additive regularization
 *Outputs*
 
 - `f` - `Additive`: formulation, to be passed to #link(<api-solve>)[`solve`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0)))             # λ chosen by the L-curve
+sol = solve(prob, Additive(Lq(1.0); λ = 1e-3))   # fixed λ
+G = Groups(1:10 => Lq(2.0), 11:30 => Lq(2.0))
+sol = solve(prob, Additive(G; λ = [1e-3, 1e-1])) # one λ per group
+```
+
+*References*
+
+- M. Aucejo. Structural source identification using a generalized Tikhonov regularization. _Journal of Sound and Vibration_, 333(22):5693–5707, 2014. #link("https://doi.org/10.1016/j.jsv.2014.06.027")[doi:10.1016/j.jsv.2014.06.027]
 
 ]
 
@@ -424,10 +562,10 @@ Additive regularization
 Multiplicative(prior; multiparameter = false)
 ```
 
-Multiplicative regularization — no regularization parameter to tune beforehand:
+Multiplicative regularization (Aucejo & De Smet, MSSP 2017, 2018) — no regularization parameter to tune beforehand:
 
 - ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g R_g(L_g u_g)`
-- multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group.
+- multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group (Aucejo & De Smet, JSV 2020).
 
 *Inputs*
 
@@ -437,6 +575,22 @@ Multiplicative regularization — no regularization parameter to tune beforehand
 *Outputs*
 
 - `f` - `Multiplicative`: formulation, to be passed to #link(<api-solve>)[`solve`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0))) # λ adapted at each iteration (OMR)
+G = Groups(1:10 => Lq(1.0), 11:30 => Lq(2.0))
+sol = solve(prob, Multiplicative(G; multiparameter = true)) # one λ per group (MPMR)
+sol.λ
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A multiplicative regularization for force reconstruction. _Mechanical Systems and Signal Processing_, 85:730–745, 2017. #link("https://doi.org/10.1016/j.ymssp.2016.09.011")[doi:10.1016/j.ymssp.2016.09.011]
+- M. Aucejo, O. De Smet. Further investigation on "A multiplicative regularization for force reconstruction". _Mechanical Systems and Signal Processing_, 104:487–493, 2018. #link("https://doi.org/10.1016/j.ymssp.2017.11.026")[doi:10.1016/j.ymssp.2017.11.026]
+- M. Aucejo, O. De Smet. Multi-parameter multiplicative regularization: an application to force reconstruction problems. _Journal of Sound and Vibration_, 469:115135, 2020. #link("https://doi.org/10.1016/j.jsv.2019.115135")[doi:10.1016/j.jsv.2019.115135]
 
 ]
 
@@ -449,10 +603,10 @@ Multiplicative regularization — no regularization parameter to tune beforehand
 
 ```julia
 #| eval: false
-Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.01, 2.0))
+Bayesian(prior; τn = default, τs = Estimated(), q = Estimated(), shape_bounds = (0.05, 2.0))
 ```
 
-Hierarchical Bayesian formulation: normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
+Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:
 
 ```
 p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(q_g) p(τn)
@@ -460,7 +614,7 @@ p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(
 
 Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
 
-With an #link(<api-ARD>)[`ARD`] prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
+With an #link(<api-ARD>)[`ARD`] prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression, Tipping, JMLR 2001): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
 
 *Inputs*
 
@@ -468,11 +622,28 @@ With an #link(<api-ARD>)[`ARD`] prior, `Bayesian(ARD())`, the model has one Gaus
 - `τn` - `Real` or `Estimated`: noise precision. `τn = 1` means that `R` is the exact noise covariance. By default, `τn = 1` when `R` is given to `solve`, estimated otherwise
 - `τs` - `Estimated`, `Real` or `AbstractVector{<:Real}`: signal precisions (one value for  all groups or one per group); `Estimated()` only for an `ARD` prior
 - `q` - `Estimated` or `Fixed`: shape parameters estimated, or kept at the values of `prior` (`Lq` terms)
-- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms)
+- `shape_bounds` - `Tuple{Real,Real}`: search interval of the estimated shape parameters (`Lq` terms) (default `(0.05, 2.0)`, as in MSSP 2019; the posterior of `q` is not identified close to the lower bound, and smaller bounds slow down the mixing of the full Bayesian inference)
 
 *Outputs*
 
 - `f` - `Bayesian`: formulation, to be passed to #link(<api-solve>)[`solve`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)))              # MAP: u, τn, τs and q estimated
+sol.hyper.τn, sol.hyper.τs, sol.hyper.q
+sol = solve(prob, Bayesian(Lq(1.0); q = Fixed())) # shape kept at q = 1
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I)  # known noise covariance: τn = 1
+sol = solve(prob, Bayesian(Lq(1.0); τn = 1 / σ², τs = 10.0, q = Fixed())) # all hyperparameters known
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. Bayesian source identification using local priors. _Mechanical Systems and Signal Processing_, 66–67:120–136, 2016. #link("https://doi.org/10.1016/j.ymssp.2015.05.004")[doi:10.1016/j.ymssp.2015.05.004]
+- M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 126:98–115, 2019. #link("https://doi.org/10.1016/j.ymssp.2019.02.021")[doi:10.1016/j.ymssp.2019.02.021]
+- M. E. Tipping. Sparse Bayesian learning and the relevance vector machine. _Journal of Machine Learning Research_, 1:211–244, 2001.
 
 ]
 
@@ -490,6 +661,15 @@ Estimated()
 
 Marks a hyperparameter of the #link(<api-Bayesian>)[`Bayesian`] formulation as optimized jointly with the solution (MAP of its full conditional distribution).
 
+*Example*
+
+```julia
+#| eval: false
+# R known up to a scale factor: the noise precision τn is estimated
+sol = solve(prob, Bayesian(Lq(1.0); τn = Estimated()); R = σ² * I)
+sol.hyper.τn
+```
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -505,6 +685,15 @@ Fixed()
 ```
 
 Keeps the shape parameters `q_g` of the #link(<api-Bayesian>)[`Bayesian`] formulation at the values given in the prior (`Lq(q_g)`).
+
+*Example*
+
+```julia
+#| eval: false
+G = Groups(1:10 => Lq(0.5), 11:30 => Lq(2.0))
+sol = solve(prob, Bayesian(G; q = Fixed()))
+sol.hyper.q                                 # [0.5, 2.0]
+```
 
 ]
 
@@ -524,7 +713,19 @@ Selection or initialization of the regularization parameter.
 LCurve()
 ```
 
-L-curve principle: the parameter maximizing the curvature of the L-curve.
+L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter maximizing the curvature of the L-curve.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = LCurve())) # λ of the Tikhonov solution
+sol = solve(prob, Multiplicative(Lq(1.0)); init = LCurve()) # initial Tikhonov solution of the IR algorithm
+```
+
+*References*
+
+- P. C. Hansen, D. P. O'Leary. The use of the L-curve in the regularization of discrete ill-posed problems. _SIAM Journal on Scientific Computing_, 14(6):1487–1503, 1993. #link("https://doi.org/10.1137/0914086")[doi:10.1137/0914086]
 
 ]
 
@@ -540,7 +741,19 @@ L-curve principle: the parameter maximizing the curvature of the L-curve.
 GCV()
 ```
 
-Generalized Cross Validation.
+Generalized Cross Validation (Golub, Heath & Wahba, Technometrics 1979).
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = GCV()))
+sol.λ
+```
+
+*References*
+
+- G. H. Golub, M. Heath, G. Wahba. Generalized cross-validation as a method for choosing a good ridge parameter. _Technometrics_, 21(2):215–223, 1979. #link("https://doi.org/10.1080/00401706.1979.10489751")[doi:10.1080/00401706.1979.10489751]
 
 ]
 
@@ -556,7 +769,19 @@ Generalized Cross Validation.
 BayesEstimator()
 ```
 
-Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al.).
+Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al., Appl. Acoust. 2015).
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesEstimator()))
+sol.λ
+```
+
+*References*
+
+- A. Pereira, J. Antoni, Q. Leclère. Empirical Bayesian regularization of the inverse acoustic problem. _Applied Acoustics_, 97:11–29, 2015. #link("https://doi.org/10.1016/j.apacoust.2015.03.008")[doi:10.1016/j.apacoust.2015.03.008]
 
 ]
 
@@ -574,6 +799,17 @@ Heuristic()
 
 Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 2017): the geometric mean of the extreme admissible values derived from the (generalized) singular values of `(H, L)`. Only used to initialize iterative algorithms (`init` keyword).
 
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)); init = Heuristic()) # default initialization
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. A multiplicative regularization for force reconstruction. _Mechanical Systems and Signal Processing_, 85:730–745, 2017. #link("https://doi.org/10.1016/j.ymssp.2016.09.011")[doi:10.1016/j.ymssp.2016.09.011]
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -589,6 +825,17 @@ LambdaMax()
 ```
 
 Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007). Only used to initialize iterative algorithms (`init` keyword); default initialization of `Bayesian(ARD())`.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5)); init = LambdaMax())
+```
+
+*References*
+
+- S.-J. Kim, K. Koh, M. Lustig, S. Boyd, D. Gorinevsky. An interior-point method for large-scale ℓ1-regularized least squares. _IEEE Journal of Selected Topics in Signal Processing_, 1(4):606–617, 2007. #link("https://doi.org/10.1109/JSTSP.2007.910971")[doi:10.1109/JSTSP.2007.910971]
 
 ]
 
@@ -610,6 +857,20 @@ IR()
 
 Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020). Algorithm of the additive and multiplicative formulations.
 
+*Example*
+
+```julia
+#| eval: false
+# same as solve(prob, Multiplicative(Lq(1.0)))
+sol = solve(prob, Multiplicative(Lq(1.0)), IR())
+sol.iterations, sol.converged
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. Multi-parameter multiplicative regularization: an application to force reconstruction problems. _Journal of Sound and Vibration_, 469:115135, 2020. #link("https://doi.org/10.1016/j.jsv.2019.115135")[doi:10.1016/j.jsv.2019.115135]
+- M. Aucejo, O. De Smet. A novel algorithm for solving multiplicative mixed-norm regularization problems. _Mechanical Systems and Signal Processing_, 140:106887, 2020. #link("https://doi.org/10.1016/j.ymssp.2020.106887")[doi:10.1016/j.ymssp.2020.106887]
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -625,6 +886,145 @@ MAP()
 ```
 
 Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019). Default algorithm for #link(<api-Bayesian>)[`Bayesian`] with `Lq` priors.
+
+*Example*
+
+```julia
+#| eval: false
+# same as solve(prob, Bayesian(Lq(1.0)))
+sol = solve(prob, Bayesian(Lq(1.0)), MAP())
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. An optimal Bayesian regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 126:98–115, 2019. #link("https://doi.org/10.1016/j.ymssp.2019.02.021")[doi:10.1016/j.ymssp.2019.02.021]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `Gibbs` <api-Gibbs>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+Gibbs(; nsamples = 5000, burnin = 2000, thin = 1, nchains = 4, leapfrog = 10, u_step = ModeApproximation(), rng = Random.default_rng())
+```
+
+Full Bayesian inference of the hierarchical model of #link(<api-Bayesian>)[`Bayesian`] (Aucejo & De Smet, MSSP 2018). With `Lq` priors (possibly in `Groups`): hybrid Gibbs sampler drawing, at each iteration and for each group, the shape parameter `q_g` (constrained Hamiltonian Monte Carlo), the signal precision `τs_g` and the noise precision `τn` (Gamma full conditionals), then the unknown `u`: by default (`u_step = ModeApproximation()`, as in the paper) from the Gaussian approximation of its full conditional at its mode (IR algorithm), approximate for `q ≠ 2`; with `u_step = ScaleMixture()`, exactly, by a Gaussian scale mixture representation of the prior (`0 < q ≤ 2`; the shape and the signal precision of a group are then drawn jointly). Hyperparameters fixed in the formulation are not sampled: `q = Fixed()` gives the extended formulation of the paper, fixed `τn` and `τs` the standard one.
+
+Several chains (`nchains`, 4 by default) run in parallel (tasks on the Julia threads): the first one starts from `init` (or the default starting point), the others from over-dispersed perturbations of it, or each from its own element of a vector `init`. Their agreement is measured by the rank-normalized split R̂ of each sampled hyperparameter (Vehtari et al. 2021): `sol.converged` requires `R̂ < 1.01` (with a single chain, a Geweke z-score `|z| < 2`), and `solve` warns when a test fails or when an effective sample size is below 100. Chains that depend on their starting point, which a single chain cannot reveal, are thus detected.
+
+The pooled chains are returned in `sol.posterior`, used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]; `sol.u` is the posterior median. With an #link(<api-ARD>)[`ARD`] prior, the element-wise precisions are drawn from their Gamma full conditionals and `u` from its exact Gaussian full conditional: the sampler is then exact.
+
+#calepin.elements.callout(kind: "warning")[
+With estimated shapes (complete formulation), the Gaussian approximation of the full conditional of `u` can drive the shapes towards their lower bound on ill-posed problems: the components of the mode close to zero get almost zero variances, so that the draws of `u` favour small shapes at the next update of `q`, and so on. Check the chains of `q` (`sol.posterior.q`), or keep the shapes fixed (`Bayesian(prior; q = Fixed())`, extended formulation), or use the exact sampler `ScaleMixture()`, which removes this artefact.
+]
+
+*Inputs*
+
+- `nsamples` - `Integer`: number of draws kept after the burn-in (and thinning)
+- `burnin` - `Integer`: number of iterations discarded at the beginning of the chain (the step size of the HMC update is adapted during this period)
+- `thin` - `Integer`: one iteration kept every `thin` iterations after the burn-in
+- `nchains` - `Integer`: number of chains, run in parallel; `sol.posterior` holds `nchains × nsamples` draws
+- `leapfrog` - `Integer`: number of leapfrog steps of the HMC update of the shape parameters
+- `u_step` - `USampler`: draw of `u` for `Lq` priors, #link(<api-ModeApproximation>)[`ModeApproximation`] (default, MSSP 2018) or #link(<api-ScaleMixture>)[`ScaleMixture`] (exact, `0 < q ≤ 2`); not used with an `ARD` prior, whose sampler is always exact
+- `rng` - `AbstractRNG`: random number generator, from which one independent generator per chain (and per frequency for frequency-by-frequency resolutions) is seeded
+
+*Outputs*
+
+- `alg` - `Gibbs`: algorithm, to be passed to #link(<api-solve>)[`solve`]
+
+*Example*
+
+```julia
+#| eval: false
+using Random
+alg = Gibbs(nsamples = 5000, burnin = 2000, rng = Xoshiro(1))
+sol = solve(prob, Bayesian(Lq(1.0); q = Fixed()), alg)
+sol.u                                 # posterior median
+sol.converged, sol.hyper.rhat_τs, sol.hyper.ess_τs  # convergence diagnostics (4 chains)
+lo, up = credible_interval(sol)       # from the draws of the chain
+sol = solve(prob, Bayesian(Lq(1.0)), alg; init = Multiplicative(Lq(1.0)))  # other starting point
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(nchains = 2); init = [Multiplicative(Lq(1.0)), Additive(Lq(2.0))])
+sol = solve(prob, Bayesian(Lq(1.0); q = Fixed()), Gibbs(u_step = ScaleMixture()))  # exact draws of u
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. On a full Bayesian inference for force reconstruction problems. _Mechanical Systems and Signal Processing_, 104:36–59, 2018. #link("https://doi.org/10.1016/j.ymssp.2017.10.023")[doi:10.1016/j.ymssp.2017.10.023]
+- R. M. Neal. MCMC using Hamiltonian dynamics. In _Handbook of Markov Chain Monte Carlo_, pp. 113–162. Chapman and Hall/CRC, 2011.
+- J. Geweke. Evaluating the accuracy of sampling-based approaches to the calculation of posterior moments. In _Bayesian Statistics 4_, pp. 169–193. Oxford University Press, 1992.
+- A. Gelman, D. B. Rubin. Inference from iterative simulation using multiple sequences. _Statistical Science_, 7(4):457–472, 1992. #link("https://doi.org/10.1214/ss/1177011136")[doi:10.1214/ss/1177011136]
+- A. Vehtari, A. Gelman, D. Simpson, B. Carpenter, P.-C. Bürkner. Rank-normalization, folding, and localization: an improved R̂ for assessing convergence of MCMC. _Bayesian Analysis_, 16(2):667–718, 2021. #link("https://doi.org/10.1214/20-BA1221")[doi:10.1214/20-BA1221]
+- M. West. On scale mixtures of normal distributions. _Biometrika_, 74(3):646–648, 1987. #link("https://doi.org/10.1093/biomet/74.3.646")[doi:10.1093/biomet/74.3.646]
+- N. G. Polson, J. G. Scott, J. Windle. The Bayesian bridge. _Journal of the Royal Statistical Society: Series B_, 76(4):713–733, 2014. #link("https://doi.org/10.1111/rssb.12042")[doi:10.1111/rssb.12042]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `ModeApproximation` <api-ModeApproximation>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+ModeApproximation()
+```
+
+Draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler as in Aucejo & De Smet (MSSP 2018, Eqs. (34)–(36)), default: Gaussian approximation of its full conditional at its mode, computed by the IR algorithm, with the precision `τn (Hᴴ H + Lᴴ D L)` of the last IR solve. Any shape, estimated or fixed; approximate for `q ≠ 2`.
+
+*Example*
+
+```julia
+#| eval: false
+alg = Gibbs(u_step = ModeApproximation())          # same as Gibbs()
+```
+
+*References*
+
+- M. Aucejo, O. De Smet. On a full Bayesian inference for force reconstruction problems. _Mechanical Systems and Signal Processing_, 104:36–59, 2018. #link("https://doi.org/10.1016/j.ymssp.2017.10.023")[doi:10.1016/j.ymssp.2017.10.023]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `ScaleMixture` <api-ScaleMixture>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+ScaleMixture()
+```
+
+Exact draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler, by data augmentation. For `0 < q ≤ 2`, the generalized Gaussian prior of each component of `L u` is a Gaussian scale mixture (West, Biometrika 1987; Polson, Scott & Windle, JRSS B 2014): `exp(-φ τs |v|^q) = ∫ exp(-σ |v|²) g(σ) dσ`, `g` being the density of a positive stable variable of index `q/2`, for real and circular complex data alike. At each iteration, after the hyperparameters (shapes included, by HMC, when estimated), one latent precision per component is drawn from its full conditional - exponentially tilted stable, `σᵢ ∝ exp(-σᵢ |vᵢ|²) g(σᵢ)` (Kanter's representation and fast rejection), inverse Gaussian for `q = 1` (Park & Casella, JASA 2008) -, then `u` from its exact Gaussian full conditional, of precision `τn (Hᴴ H + Lᴴ D L)` with `c τn Dᵢ = σᵢ` (`c = 1/2` real, `1` complex). Gaussian groups (`q = 2`) need no latent variable. When both are estimated, the shape and the signal precision of a group are drawn jointly given `u` (HMC on `q` from its full conditional with `τs` integrated out, then `τs | q, u`), and a scale move `u_g → t u_g`, `τs_g → t^(-q) τs_g` (generalized Gibbs step, Liu & Sabatti, Biometrika 2000; slice sampling of `log t`) moves them along the ridge of their posterior. The chain then samples the exact posterior of the hierarchical model, with one linear solve per iteration (no IR loop). The cost of the latent draws grows like `Σᵢ φ τs |vᵢ|^q ≈ kM/q` stable draws per group and iteration.
+
+Requires `0 < q ≤ 2`, and `shape_bounds` within `]0, 2]` for estimated shapes: an `ArgumentError` is thrown otherwise.
+
+*Example*
+
+```julia
+#| eval: false
+alg = Gibbs(u_step = ScaleMixture(), nsamples = 5000, burnin = 1000)
+sol = solve(prob, Bayesian(Groups(r1 => Lq(0.5), r2 => Lq(2.0)); q = Fixed()), alg)
+sol = solve(prob, Bayesian(Lq(1.0)), alg) # complete formulation: shapes estimated
+lo, up = credible_interval(sol)
+```
+
+*References*
+
+- M. West. On scale mixtures of normal distributions. _Biometrika_, 74(3):646–648, 1987. #link("https://doi.org/10.1093/biomet/74.3.646")[doi:10.1093/biomet/74.3.646]
+- N. G. Polson, J. G. Scott, J. Windle. The Bayesian bridge. _Journal of the Royal Statistical Society: Series B_, 76(4):713–733, 2014. #link("https://doi.org/10.1111/rssb.12042")[doi:10.1111/rssb.12042]
+- T. Park, G. Casella. The Bayesian Lasso. _Journal of the American Statistical Association_, 103(482):681–686, 2008. #link("https://doi.org/10.1198/016214508000000337")[doi:10.1198/016214508000000337]
+- M. Kanter. Stable densities under change of scale and total variation inequalities. _The Annals of Probability_, 3(4):697–707, 1975. #link("https://doi.org/10.1214/aop/1176996309")[doi:10.1214/aop/1176996309]
+- M. Hofert. Efficiently sampling nested Archimedean copulas. _Computational Statistics & Data Analysis_, 55(1):57–70, 2011. #link("https://doi.org/10.1016/j.csda.2010.04.025")[doi:10.1016/j.csda.2010.04.025]
+- J. S. Liu, C. Sabatti. Generalised Gibbs sampler and multigrid Monte Carlo for Bayesian computation. _Biometrika_, 87(2):353–369, 2000. #link("https://doi.org/10.1093/biomet/87.2.353")[doi:10.1093/biomet/87.2.353]
 
 ]
 
@@ -658,8 +1058,8 @@ Single-frequency and space–time problems are always solved as a whole.
 - `prob` - `InverseProblem`: inverse problem
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
 - `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` for `Bayesian`); optional, see `default_algorithm` (`Bayesian(ARD())` uses the element-wise algorithm)
-- `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known diagonal noise covariance — not provided (default, equivalent to `I`), `σ²I`, or the noise variances (vector, or matrix with the layout of `y`). The data fidelity is `‖y - Hu‖²_{R⁻¹}`
-- `precision` - `Bool`: also return the posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` (`R` is then taken as the exact noise covariance)
+- `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
+- `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations
 - `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`)
@@ -667,6 +1067,18 @@ Single-frequency and space–time problems are always solved as a whole.
 *Outputs*
 
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
+
+*Example*
+
+```julia
+#| eval: false
+prob = InverseProblem(H, y)
+sol = solve(prob, Multiplicative(Lq(1.0)))                         # default algorithm (IR)
+sol = solve(prob, Additive(Lq(2.0); λ = GCV()); R = σ² * I)        # known noise variance
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true) # with posterior precision
+sol = solve(prob, Multiplicative(Lq(1.0)); R = Rc)                 # full covariance of correlated channels
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference
+```
 
 ]
 
@@ -688,18 +1100,29 @@ Result of #link(<api-solve>)[`solve`]. See #link(<api-posterior_std>)[`posterior
 
 - `u` - `AbstractVector` or `AbstractMatrix`: reconstructed unknown (vector, or `nu × ns` matrix, with the layout of the problem)
 - `λ` - `Real` or `Vector{<:Real}`: final regularization parameter(s) — the adaptive one for the multiplicative formulations, `τs_g / τn` for the Bayesian formulation (MAP `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data, `‖y - Hu‖²_R + Σ_g λ_g‖L_g u_g‖_q^q` for complex data)
-- `hyper` - `NamedTuple`: other estimated quantities (`τn`, `τs`, `q` for the Bayesian formulation, empty otherwise)
+- `hyper` - `NamedTuple`: other estimated quantities noise precision `τn` and signal precisions `τs` (one per group) for every formulation, shape parameters `q` for the Bayesian formulation
 - `iterations` - `Int`: number of iterations of the outer loop
 - `converged` - `Bool`: whether the stopping criterion was met
 - `history` - `Vector{Float64}`: stopping criterion (relative `ℓ1` variation of `u`) at each iteration
-- `precision` - `Nothing`, `Hermitian`, `SparseMatrixCSC` or `Vector{<:Hermitian}`: posterior precision `Q = τn (Hᴴ H + Lᴴ D L)` of `vec(u)` when `solve(...; precision = true)` — dense for a dense operator, sparse for an assembled space–frequency problem, one `nu × nu` block per sample for independent or block-diagonal samples, `nothing` otherwise
+- `precision` - `Nothing`, `Hermitian`, `SparseMatrixCSC` or `Vector{<:Hermitian}`: posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of `vec(u)` when `solve(...; precision = true)` — dense for a dense operator, sparse for an assembled space–frequency problem, one `nu × nu` block per sample for independent or block-diagonal samples, `nothing` otherwise
 - `posterior` - `Nothing`, `Posterior` or `SamplewisePosterior`: posterior model (factorization of the precision) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`] and #link(<api-posterior_samples>)[`posterior_samples`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); precision = true)
+sol.u, sol.λ                  # reconstruction and regularization parameter
+sol.hyper.τn, sol.hyper.q     # other estimated quantities
+sol.converged, sol.iterations
+posterior_std(sol)            # uses sol.posterior
+```
 
 ]
 
 = Uncertainty quantification
 
-Posterior quantities of a solution obtained with `solve(...; precision = true)`.
+Posterior quantities of a solution obtained with `solve(...; precision = true)` (Gaussian approximation) or with `Gibbs()` (Markov chains).
 
 #el("div", class: "se-api-entry")[
 #el("div", class: "se-api-head")[
@@ -713,15 +1136,23 @@ Posterior quantities of a solution obtained with `solve(...; precision = true)`.
 posterior_std(sol)
 ```
 
-Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Q⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Q⁻¹` is never formed.
+Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Τ⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Τ⁻¹` is never formed. For the full Bayesian inference (#link(<api-Gibbs>)[`Gibbs`]), empirical standard deviation of the chains.
 
 *Inputs*
 
-- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`
+- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`, or with `Gibbs()`
 
 *Outputs*
 
 - `σ` - `Array{<:Real}`: standard deviations, with the layout of `sol.u`
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+σu = posterior_std(sol) # same size as sol.u
+```
 
 ]
 
@@ -737,7 +1168,7 @@ Posterior standard deviation of each entry of the solution: square root of the d
 posterior_covariance(sol; full = false)
 ```
 
-Posterior covariance `Q⁻¹` of the solution, computed from the factorization of the precision.
+Posterior covariance `Τ⁻¹` of the solution, computed from the factorization of the precision. For the full Bayesian inference (#link(<api-Gibbs>)[`Gibbs`]), empirical covariance of the chains.
 
 - `full = false`: marginal covariances of the samples (frequencies or time steps), i.e. the `nu × nu` diagonal blocks `Σ_jj` of the covariance of `vec(u)`. Each block is obtained by applying `A⁻¹` to the `nu` corresponding columns of the identity (block solves with the factorization of the solver: normal equations, Woodbury identity, sparse Cholesky), so that the `n × n` covariance is never formed;
 - `full = true`: covariance of `vec(u)`, `(nu·ns) × (nu·ns)`, with the correlations between samples (sparse block-diagonal matrix when the samples are independent or block-diagonal).
@@ -751,6 +1182,15 @@ Posterior covariance `Q⁻¹` of the solution, computed from the factorization o
 
 - `Σ` - `Hermitian` (single sample, or `full = true`), `Vector{<:Hermitian}` (one block per sample) or `SparseMatrixCSC` (`full = true`, independent samples)
 
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+Σ = posterior_covariance(sol)
+sqrt.(diag(Σ)) ≈ posterior_std(sol) # true
+```
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -762,29 +1202,45 @@ Posterior covariance `Q⁻¹` of the solution, computed from the factorization o
 
 ```julia
 #| eval: false
-posterior_samples(sol, nsamples = 10_000; rng = Random.default_rng())
+posterior_samples(sol, nsamples = nothing; rng = Random.default_rng())
 ```
 
-Samples of the Gaussian approximation of the posterior `N(u, Q⁻¹)` (circular complex normal for complex unknowns), with `Q = τn A`, `A = Hᴴ H + Lᴴ D L`. The sampler is chosen by dispatch on the factorization of `A` used by the solver:
+For the full Bayesian inference (#link(<api-Gibbs>)[`Gibbs`]), the samples are the draws of the Markov chain (after burn-in): all of them by default, or `nsamples` evenly spaced draws.
 
-- Cholesky factor `A = Rᴴ R` available (normal equations, sparse Cholesky): *standard sampling* `u_sample = u + R⁻¹ z / √τn`, `z ~ N(0, I)` — one triangular solve per sample (`R⁻¹ R⁻ᴴ = A⁻¹`; with a lower factor `A = L Lᴴ`, this reads `L⁻ᴴ z`);
-- Woodbury identity (under-determined problems, no Cholesky factor of `A`): *perturbation–optimization*, with `ε₁ ~ N(0, I)`, `ε₂ ~ N(0, I)` of the sizes of the data and of `L u`,
+Otherwise, samples of the Gaussian approximation of the posterior `N(u, Τ⁻¹)` (circular complex normal for complex unknowns), with `Τ = τn A`, `A = Hᴴ H + Lᴴ D L`. The sampler is chosen by dispatch on the factorization of `A` used by the solver:
+
+- Cholesky factor `A = Cᴴ C` available (normal equations, sparse Cholesky): *standard sampling* `u_sample = u + C⁻¹ z / √τn`, `z ~ N(0, I)` — one triangular solve per sample (`C⁻¹ C⁻ᴴ = A⁻¹`; with a lower factor `A = L Lᴴ`, this reads `L⁻ᴴ z`);
+- Woodbury identity (under-determined problems, no Cholesky factor of `A`): *perturbation–optimization* (Papandreou & Yuille, NIPS 2010; Orieux et al., IEEE SPL 2012), with `ε₁ ~ N(0, I)`, `ε₂ ~ N(0, I)` of the sizes of the data and of `L u`,
   ```
   u_sample = u + A⁻¹ (Hᴴ ε₁ + Lᴴ D^{1/2} ε₂) / √τn,
   ```
-  whose covariance is `A⁻¹ (Hᴴ H + Lᴴ D L) A⁻¹ / τn = Q⁻¹`, at the cost of one application of `A⁻¹` (Woodbury) per sample, without forming nor factorizing the `n × n` matrix `A`.
+  whose covariance is `A⁻¹ (Hᴴ H + Lᴴ D L) A⁻¹ / τn = Τ⁻¹`, at the cost of one application of `A⁻¹` (Woodbury) per sample, without forming nor factorizing the `n × n` matrix `A`.
 
-Both give exact samples of `N(u, Q⁻¹)`; the joint samples keep the correlations between frequencies or time steps (block-diagonal problems are sampled block by block).
+Both give exact samples of `N(u, Τ⁻¹)`; the joint samples keep the correlations between frequencies or time steps (block-diagonal problems are sampled block by block).
 
 *Inputs*
 
-- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`
-- `nsamples` - `Integer`: number of samples
+- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`, or with `Gibbs()`
+- `nsamples` - `Nothing` or `Integer`: number of samples — by default 10\_000 for the Gaussian approximation, the whole chain for `Gibbs()`
 - `rng` - `AbstractRNG`: random number generator
 
 *Outputs*
 
 - `X` - `Array`: samples, of size `(size(sol.u)..., nsamples)`
+
+*Example*
+
+```julia
+#| eval: false
+using Random
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+X = posterior_samples(sol, 500; rng = Xoshiro(1)) # size (size(sol.u)..., 500)
+```
+
+*References*
+
+- G. Papandreou, A. L. Yuille. Gaussian sampling by local perturbations. In _Advances in Neural Information Processing Systems 23 (NIPS 2010)_, pp. 1858–1866, 2010.
+- F. Orieux, O. Féron, J.-F. Giovannelli. Sampling high-dimensional Gaussian distributions for general linear inverse problems. _IEEE Signal Processing Letters_, 19(5):251–254, 2012. #link("https://doi.org/10.1109/LSP.2012.2189104")[doi:10.1109/LSP.2012.2189104]
 
 ]
 
@@ -797,22 +1253,31 @@ Both give exact samples of `N(u, Q⁻¹)`; the joint samples keep the correlatio
 
 ```julia
 #| eval: false
-credible_interval(sol; level = 0.95, nsamples = 10_000, rng = Random.default_rng())
+credible_interval(sol; level = 0.95, nsamples = nothing, rng = Random.default_rng())
 ```
 
 Bayesian credible interval of each entry of the solution, estimated by sampling the posterior (#link(<api-posterior_samples>)[`posterior_samples`]): empirical quantiles `(1 - level)/2` and `(1 + level)/2` of the samples, entry by entry. For complex unknowns, the quantiles are computed separately on the real and imaginary parts.
 
 *Inputs*
 
-- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`
+- `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`, or with `Gibbs()`
 - `level` - `Real`: credibility level, in `]0, 1[`
-- `nsamples` - `Integer`: number of samples
+- `nsamples` - `Nothing` or `Integer`: number of samples (see #link(<api-posterior_samples>)[`posterior_samples`]: 10\_000 for the Gaussian approximation, the whole chain for `Gibbs()` by default)
 - `rng` - `AbstractRNG`: random number generator
 
 *Outputs*
 
 - `lower` - `Array`: lower bounds, with the layout of `sol.u` (complex for complex unknowns: `real(lower) ≤ real(u)`, `imag(lower) ≤ imag(u)`)
 - `upper` - `Array`: upper bounds, with the layout of `sol.u`
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+lo, up = credible_interval(sol; level = 0.9)
+count(lo .<= uref .<= up) # reference values inside the intervals (real data)
+```
 
 ]
 
@@ -898,6 +1363,15 @@ Result of #link(<api-ill_posedness>)[`ill_posedness`] for one linear system `y =
 - `decay_rate` - `Float64`: degree `α` of the polynomial decay `σᵢ ≈ σ₁ i^(-α)` (least-squares fit over the numerical rank)
 - `severity` - `Symbol`: `:mild` (`α ≤ 1`), `:moderate` (`α > 1`) or `:severe` (the singular values decay faster than polynomially: an exponential `σᵢ ≈ σ₁ e^(-μ i)` fits better)
 
+*Example*
+
+```julia
+#| eval: false
+ip = ill_posedness(prob; R = σ² * I)
+ip.condition_number, ip.numerical_rank, ip.severity
+ip.picard_satisfied, ip.picard_index
+```
+
 ]
 
 = Visualization
@@ -976,6 +1450,17 @@ Draw the Picard plot of `ip` (see #link(<api-picardplot>)[`picardplot`]) in an e
 
 - `ax` - `Makie.Axis`
 
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+fig = Figure()
+ax = Axis(fig[1, 1], yscale = log10, title = "Picard plot")
+picardplot!(ax, ill_posedness(prob; R = σ² * I))
+fig
+```
+
 ]
 
 = Performance indicators
@@ -994,7 +1479,7 @@ Trueness, precision and accuracy of a reconstruction with respect to a reference
 relative_error(uref, u; p = 1)
 ```
 
-Relative error (trueness) of the reconstruction `u` with respect to the reference `uref`, in percent:
+Relative error (trueness, in the sense of ISO 5725) of the reconstruction `u` with respect to the reference `uref`, in percent:
 
 ```
 RE = 100 ‖uref - u‖_p / ‖uref‖_p
@@ -1011,6 +1496,18 @@ The norm is taken over all the entries (all the samples for a space–frequency 
 *Outputs*
 
 - `RE` - `Real`: relative error, in %
+
+*Example*
+
+```julia
+#| eval: false
+relative_error(uref, sol)          # ℓ1 relative error, in %
+relative_error(uref, sol.u; p = 2) # ℓ2 relative error
+```
+
+*References*
+
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 
 ]
 
@@ -1043,6 +1540,13 @@ It equals 100 % when `u` is proportional to `uref`, whatever the scale factor, a
 
 - `C` - `Real`: correlation, in % (`0 ≤ C ≤ 100`)
 
+*Example*
+
+```julia
+#| eval: false
+correlation(uref, sol) # 100 % for a field proportional to the reference
+```
+
 ]
 
 #el("div", class: "se-api-entry")[
@@ -1055,30 +1559,43 @@ It equals 100 % when `u` is proportional to `uref`, whatever the scale factor, a
 ```julia
 #| eval: false
 precision_metric(sol)
-precision_metric(Q)
+precision_metric(Τ)
 precision_metric(Σ; covariance = true)
 ```
 
-Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Q`): root mean posterior variance of the `n` unknowns,
+Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Τ`): root mean posterior variance of the `n` unknowns,
 
 ```
-P = √( tr(Σ) / n ),    Σ = Q⁻¹,
+P = √( tr(Σ) / n ),  Σ = Τ⁻¹,
 ```
 
 i.e. the quadratic mean of the posterior standard deviations. It has the unit of the unknown; the smaller, the more precise. It does not depend on the layout of the unknown: for a space–frequency or space–time problem, the mean runs over all the entries of `u` (all points, all samples), and the correlations between unknowns are not used.
 
-The matrices are real (real data) or complex Hermitian (complex data); in both cases the variances are real. The variances `diag(Q⁻¹)` are computed from a Cholesky factorization of `Q` (dense, or sparse for a `SparseMatrixCSC`), without forming `Q⁻¹`.
+The matrices are real (real data) or complex Hermitian (complex data); in both cases the variances are real. The variances `diag(Τ⁻¹)` are computed from a Cholesky factorization of `Τ` (dense, or sparse for a `SparseMatrixCSC`), without forming `Τ⁻¹`.
 
 *Inputs*
 
 - `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)` (variances by block solves, see #link(<api-posterior_std>)[`posterior_std`])
-- `Q` - posterior precision matrix of `vec(u)` (`AbstractMatrix`, real symmetric or complex Hermitian positive definite: dense, `Hermitian`/`Symmetric`, `SparseMatrixCSC` or `Diagonal`), or vector of precision blocks, one per sample when the samples are independent (e.g. `sol.precision`)
+- `Τ` - posterior precision matrix of `vec(u)` (`AbstractMatrix`, real symmetric or complex Hermitian positive definite: dense, `Hermitian`/`Symmetric`, `SparseMatrixCSC` or `Diagonal`), or vector of precision blocks, one per sample when the samples are independent (e.g. `sol.precision`)
 - `Σ` - same, for a posterior covariance, real or complex (e.g. #link(<api-posterior_covariance>)[`posterior_covariance`], Kalman filter covariances `P_k`)
 - `covariance` - `Bool`: `true` if the matrices are covariances, `false` (default) if they are precisions
 
 *Outputs*
 
 - `P` - `Real`: precision indicator, in the unit of the unknown
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+precision_metric(sol)           # RMS posterior standard deviation
+precision_metric(sol.precision) # same, from the precision matrix
+```
+
+*References*
+
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 
 ]
 
@@ -1092,14 +1609,14 @@ The matrices are real (real data) or complex Hermitian (complex data); in both c
 ```julia
 #| eval: false
 accuracy_metric(uref, sol)
-accuracy_metric(uref, u, Q)
+accuracy_metric(uref, u, Τ)
 accuracy_metric(uref, u, Σ; covariance = true)
 ```
 
 Accuracy of the estimate, in the sense of ISO 5725 (trueness and precision combined): root mean squared error, per unknown, of the posterior distribution `N(u, Σ)` with respect to the reference,
 
 ```
-A = √( (‖uref - u‖₂² + tr(Σ)) / n ),    Σ = Q⁻¹,
+A = √( (‖uref - u‖₂² + tr(Σ)) / n ),  Σ = Τ⁻¹,
 ```
 
 where `n = length(u)`: `‖uref - u‖₂² + tr(Σ)` is the expectation of `‖uref - x‖₂²` for `x ~ N(u, Σ)` (squared bias plus variance). Without uncertainty (`Σ = 0`) it reduces to the RMS error of `u`, and `A² = RMS(uref - u)² + P²` with `P` the #link(<api-precision_metric>)[`precision_metric`]. It has the unit of the unknown; the smaller, the more accurate. As for `precision_metric`, the mean runs over all the entries of `u`, whatever its layout.
@@ -1109,12 +1626,24 @@ where `n = length(u)`: `‖uref - u‖₂² + tr(Σ)` is the expectation of `‖
 - `uref` - `AbstractArray`: reference field (vector, or `nu × ns` matrix)
 - `sol` - `InverseSolution`: solution obtained with `solve(...; precision = true)`
 - `u` - `AbstractArray`: reconstructed field, with the layout of `uref`
-- `Q` / `Σ` - posterior precision (default) or covariance (`covariance = true`) of `vec(u)`, real or complex: one `n × n` matrix, or a vector of blocks, one per sample; see #link(<api-precision_metric>)[`precision_metric`]
+- `Τ` / `Σ` - posterior precision (default) or covariance (`covariance = true`) of `vec(u)`, real or complex: one `n × n` matrix, or a vector of blocks, one per sample; see #link(<api-precision_metric>)[`precision_metric`]
 - `covariance` - `Bool`: `true` if the matrices are covariances, `false` (default) if they are precisions
 
 *Outputs*
 
 - `A` - `Real`: accuracy indicator, in the unit of the unknown
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true)
+accuracy_metric(uref, sol) # √(E² + P²): error and spread combined
+```
+
+*References*
+
+- ISO. Accuracy (trueness and precision) of measurement methods and results – Part 1: General principles and definitions. ISO 5725-1:1994, International Organization for Standardization, 1994.
 
 ]
 

@@ -18,7 +18,7 @@ sol.u                                               # reconstructed field
 * Regularization terms (priors): [`Lq`](@ref), [`Lpq`](@ref), [`ARD`](@ref), [`Groups`](@ref)
 * Formulations:     [`Additive`](@ref), [`Multiplicative`](@ref), [`Bayesian`](@ref)
 * Parameter choice: [`LCurve`](@ref), [`GCV`](@ref), [`BayesEstimator`](@ref), [`Heuristic`](@ref)
-* Algorithms:       [`IR`](@ref), [`MAP`](@ref)
+* Algorithms:       [`IR`](@ref), [`MAP`](@ref), [`Gibbs`](@ref) (full Bayesian inference)
 * Result:           [`InverseSolution`](@ref)
 * Ill-posedness:    [`ill_posedness`](@ref) (discrete Picard condition, conditioning)
 * Visualization:    [`picardplot`](@ref) (Makie extension: load a Makie backend first)
@@ -29,8 +29,8 @@ module SourceEstimation
 using LinearAlgebra
 using Random: Random, AbstractRNG
 using SparseArrays: SparseArrays, AbstractSparseMatrix, SparseMatrixCSC, sparse, spdiagm, blockdiag, findnz, rowvals, nonzeros, nzrange
-using Statistics: quantile
-using SpecialFunctions: loggamma
+using Statistics: quantile, median
+using SpecialFunctions: loggamma, digamma, erfinv
 
 # Types ------------------------------------------------------------------------------------
 include("types/problem.jl")      # forward operators, InverseProblem
@@ -46,7 +46,7 @@ include("types/formulations.jl") # additive, multiplicative, Bayesian formulatio
 export Additive, Multiplicative, Bayesian, Estimated, Fixed
 
 include("types/algorithms.jl")   # resolution algorithms
-export IR, MAP
+export IR, MAP, Gibbs, ModeApproximation, ScaleMixture
 
 include("types/solution.jl")     # result type
 export InverseSolution
@@ -67,6 +67,7 @@ export fd_weights, diff_operator, space_sample_operator, sample_rows
 
 include("utils/posterior.jl")  # posterior precision, perturbation–optimization, block solves
 include("utils/uncertainty.jl") # posterior samples and credible intervals
+include("utils/mcmc.jl")        # Gamma draws, constrained HMC, chain diagnostics, MCMC posterior
 export posterior_std, posterior_covariance, posterior_samples, credible_interval
 
 include("indicators/performance.jl") # trueness, precision and accuracy of a reconstruction
@@ -84,6 +85,7 @@ include("solvers/ir.jl") # IR algorithm: additive and multiplicative formulation
 
 include("solvers/map.jl") # MAP: hierarchical Bayesian formulation
 include("solvers/elementwise.jl") # element-wise Bayesian (RVR)
+include("solvers/gibbs.jl")       # full Bayesian inference: hybrid Gibbs sampler
 include("solvers/strategy.jl")    # resolution strategy: joint / frequency by frequency
 export solve
 

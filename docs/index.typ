@@ -72,7 +72,7 @@ sol.u, sol.λ, sol.hyper                             # reconstructed field, para
 
 #split(
   [
-    - *Problems* -- `InverseProblem` for single-frequency, space–frequency, space–time and assembled (sparse) problems, real or complex, with a known diagonal noise covariance.
+    - *Problems* -- `InverseProblem` for single-frequency, space–frequency, space–time and assembled (sparse) problems, real or complex, with a known noise covariance (diagonal, or full for correlated channels).
 
     - *Regularization terms* -- `Lq`, `Lpq`, `ARD`, `Groups`, finite-difference operators `diff_operator`, `space_sample_operator`, `sample_rows`.
 
@@ -162,7 +162,7 @@ typst_table(["Package", "Version", "Used for"], rows, align = left)
 
 == How to cite
 
-If you use SourceEstimation.jl in your research, please cite the papers describing the methods you use (see the #link("theory/references.html")[references]) and the package itself:
+If you use `SourceEstimation.jl` in your research, please cite the papers describing the methods you use (see the #link("theory/references.html")[references]) and the package itself:
 
 ```bibtex
 #| eval: false

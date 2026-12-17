@@ -25,7 +25,19 @@ At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
   $
   (bold(H)^sf(H) + bold(L)^sf(H) bold(D) bold(L)) bold(u) = bold(H)^sf(H) bold(y), quad bold(D) = "diag"(lambda_1 bold(W)_1, dots, lambda_G bold(W)_G),
   $ <eq-ir>
-  where $bold(L)$ is the global operator assembled from the operators $bold(L)_g$ of the groups, $bold(W)_g$ are the weights of group $g$ and $lambda_g$ is its regularization parameter ($lambda_g$ for the additive formulation, $alpha$ or $alpha_g$ for the multiplicative ones, $tau_(s,g) slash tau_n$ for the Bayesian model). With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
+  where $bold(L)$ is the global operator assembled from the operators $bold(L)_g$ of the groups, $bold(W)_g$ are the weights of group $g$ and $lambda_g$ is its regularization parameter:
+
+  #table(
+    columns: (auto, auto),
+    align: left,
+    table.header([*Formulation*], [*$lambda_g$*]),
+    [Additive], [$lambda_g$ (fixed or chosen by a rule)],
+    [Multiplicative], [$alpha$ (OMR) or $alpha_g$ (MPMR)],
+    [Bayesian MAP, real data], [$2 tau_(s,g) slash (q_g tau_n)$],
+    [Bayesian MAP, complex data], [$tau_(s,g) slash tau_n$],
+  )
+
+  With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
 
 The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default). The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
 
@@ -66,17 +78,17 @@ The regime of the problem is a type parameter of the solver cache, and the metho
   table.header([*Regime*], [*$bold(L)$*], [*Method*], [*System size*]),
   [$n_y >= n_u$], [any], [normal equations @eq-ir], [$n_u$],
   [$n_y < n_u$], [$bold(I)$], [Woodbury identity], [$n_y$],
-  [$n_y < n_u$], [square, invertible], [Woodbury on $tilde(H) = H L^(-1)$], [$n_y$],
+  [$n_y < n_u$], [square, invertible], [Woodbury on $tilde(bold(H)) = bold(H L)^(-1)$], [$n_y$],
   [$n_y < n_u$], [rectangular], [normal equations ($bold(L)^sf(H) bold(D) bold(L)$ singular)], [$n_u$],
 )
 
-In the underdetermined regime, the $n_u times n_u$ system is replaced by an $n_y times n_y$ one. The solution of the weighted Tikhonov problem is computed with the push-through identity
+In the underdetermined regime, the $n_u times n_u$ system is replaced by an $n_y times n_y$ one. The solution of the weighted Tikhonov problem is computed with the push-through identity:
 
 $
 (bold(H)^sf(H) bold(H) + bold(D))^(-1) bold(H)^sf(H) bold(y) = bold(D)^(-1) bold(H)^sf(H) (bold(I) + bold(H) bold(D)^(-1) bold(H)^sf(H))^(-1) bold(y),
 $
 
-which only holds for a right-hand side of the form $bold(H)^sf(H) bold(y)$. The posterior quantities require $bold(A)^(-1)$ applied to arbitrary right-hand sides (columns of the identity for the covariances, perturbations for the samples), given by the Woodbury identity
+which only holds for a right-hand side of the form $bold(H)^sf(H) bold(y)$. The posterior quantities require $bold(A)^(-1)$ applied to arbitrary right-hand sides (columns of the identity for the covariances, perturbations for the samples), given by the Woodbury identity:
 
 $
 (bold(H)^sf(H) bold(H) + bold(D))^(-1) = bold(D)^(-1) - bold(D)^(-1) bold(H)^sf(H) (bold(I) + bold(H) bold(D)^(-1) bold(H)^sf(H))^(-1) bold(H) bold(D)^(-1).
@@ -92,10 +104,10 @@ For sparse operators (assembled problems), CHOLMOD is used and the symbolic anal
 
 == Spectral decompositions
 
-The parameter choice rules require the SVD of $H W^(-1 slash 2)$ ($L = I$) or the GSVD of $(H, W^(1 slash 2) L)$. The components of the null space of $L$ are not regularized; they are accounted for in the criteria. The decompositions are computed on the standard-form problem, so that the cost per evaluation of a criterion is negligible.
+The parameter choice rules require the SVD of $bold(H) bold(W)^(-1 slash 2)$ ($bold(L) = bold(I)$) or the GSVD of $(bold(H), bold(W)^(1 slash 2) bold(L))$. The components of the null space of $bold(L)$ are not regularized; they are accounted for in the criteria. The decompositions are computed on the standard-form problem, so that the cost per evaluation of a criterion is negligible.
 
 == Memory and allocations
 
-A linear system object is built once per resolution. It precomputes everything that does not depend on the weights ($H^H H$, transpose of the global smoothing operator, standard form $H L^(-1)$) and preallocates its buffers; the fixed-point loop then works in place. The solvers are compiled for the concrete types of the problem (regime, smoothing operator, real or complex field) thanks to function barriers.
+A linear system object is built once per resolution. It precomputes everything that does not depend on the weights ($bold(H)^sf(H) bold(H)$, transpose of the global smoothing operator, standard form $bold(H) bold(L)^(-1)$) and preallocates its buffers; the fixed-point loop then works in place. The solvers are compiled for the concrete types of the problem (regime, smoothing operator, real or complex field) thanks to function barriers.
 
 #bibliography("/refs.bib", title: [References], style: "ieee")

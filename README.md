@@ -29,7 +29,7 @@ The package provides the following features:
 
 - **Data**
     - Real and complex data
-    - Known diagonal noise covariance (scalar, diagonal or variance array)
+    - Known noise covariance (scalar, variances, or full covariance of correlated channels)
 
 ### Regularization
 
@@ -62,6 +62,7 @@ The package provides the following features:
     - Iteratively reweighted (IR) algorithm
     - Maximum a posteriori (MAP) estimation
     - Element-wise Bayesian algorithm (Sparse Bayesian Learning, Relevance Vector Regression)
+    - Full Bayesian inference: hybrid Gibbs sampler (Hamiltonian Monte Carlo for the prior shapes, exact draws of the sources by a Gaussian scale mixture), several chains in parallel checked by R̂
 
 - **Linear solvers**
     - Normal equations for overdetermined problems
@@ -72,6 +73,7 @@ The package provides the following features:
 ### Uncertainty quantification
 
 - Posterior covariance (Gaussian approximation at the fixed point)
+- Markov chains of the full Bayesian inference (sources and hyperparameters), with convergence diagnostics
 - Marginal posterior standard deviations
 - Posterior samples
 - Credible intervals
@@ -81,13 +83,14 @@ The package provides the following features:
 ```julia
 using SourceEstimation
 
-prob = InverseProblem(H, y)                     # H: matrix, y: vector
+prob = InverseProblem(H, y) # H: matrix, y: vector
 
 # Additive, multiplicative and Bayesian regularizations
 sol = solve(prob, Additive(Lq(1.0); λ = BayesEstimator()))
 sol = solve(prob, Multiplicative(Groups(inner => Lq(0.5), edges => Lq(2.0; L = D))))
 sol = solve(prob, Multiplicative(Groups(inner => Lq(0.5), edges => Lq(2.0)); multiparameter = true))
 sol = solve(prob, Bayesian(Lq(1.0)))
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(nsamples = 5000, burnin = 2000)) # full Bayesian inference
 
 # Space–frequency problems: Hs[j] is the FRF matrix at frequency j
 sol = solve(InverseProblem(Hs, Y), Multiplicative(Lq(0.5)))       # Lq: frequency by frequency
@@ -96,7 +99,7 @@ sol = solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5)))   # mixed norm: 
 # Mixed norm with an operator along the frequencies (MSSP 2018): the problem is assembled
 sol = solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5; Lc = diff_operator(nf, 1; h = Δf))))
 
-# Known diagonal noise covariance, posterior covariance and credible intervals
+# Known noise covariance, posterior covariance and credible intervals
 sol = solve(prob, Bayesian(Lq(1.0)); R = σ², precision = true)
 lo, up = credible_interval(sol; level = 0.95)
 

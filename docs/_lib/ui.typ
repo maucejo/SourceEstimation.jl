@@ -167,6 +167,96 @@
   if target() == "html" { el("script", _fence-script) }
 }
 
+// ---------------------------------------------------------------------------
+// Tables in HTML pages. Typst's HTML export ignores the `columns` and `align`
+// parameters of `table`: the rule `_html-table` (applied by math-html) rebuilds
+// the table as an HTML table and writes the horizontal alignment of each cell.
+// A table with sized columns (`fr`, fixed sizes) is laid out as a CSS grid, whose
+// tracks have the same meaning as Typst's; with `auto` columns only, the browser's
+// table layout is kept. Styling: `table.se-grid-table` in sourceestimation.css.
+// ---------------------------------------------------------------------------
+
+// CSS grid track of a Typst column size (needs context for lengths in em)
+#let _css-track(c) = {
+  if c == auto { "auto" }
+  else if type(c) == fraction { str(c / 1fr) + "fr" }
+  else if type(c) == length { str(c.to-absolute().pt()) + "pt" }
+  else if type(c) == ratio { str(c / 1%) + "%" }
+  else if type(c) == relative {
+    "calc(" + str(c.ratio / 1%) + "% + " + str(c.length.to-absolute().pt()) + "pt)"
+  } else { "auto" }
+}
+
+// CSS text-align of the horizontal component of an alignment (none if unset)
+#let _css-halign(a) = {
+  if a == auto or a == none { return none }
+  let h = if a.axis() == none { a.x } else if a.axis() == "horizontal" { a } else { none }
+  if h == left or h == start { "left" }
+  else if h == center { "center" }
+  else if h == right or h == end { "right" }
+  else { none }
+}
+
+#let _html-table(it) = {
+  let cols = if type(it.columns) == int { range(it.columns).map(_ => auto) }
+    else if type(it.columns) == array and it.columns.len() > 0 { it.columns }
+    else { (auto,) }
+  let n = cols.len()
+  let fill = cols.any(c => type(c) in (fraction, ratio, relative))
+  // Only tables with sized columns become grids: for `auto` columns, the native table layout
+  // of the browser shares the width according to the content, better than a grid does
+  let grid = cols.any(c => c != auto)
+  // Alignment of the cell (x, y): cell override, else the table's `align`
+  let cell-align(cell-al, x, y) = {
+    if cell-al != auto { return cell-al }
+    let al = it.align
+    if type(al) == array { al.at(calc.rem(x, al.len())) }
+    else if type(al) == function { al(x, y) }
+    else { al }
+  }
+  // Rows of a region (header or body): cells grouped every n columns, colspans counted
+  let rows(cells, tag, y0) = {
+    let out = ()
+    let row = ()
+    let x = 0
+    let y = y0
+    for c in cells {
+      if c.func() in (table.hline, table.vline) { continue }
+      let (body, span, cal) = if c.func() == table.cell { (c.body, c.at("colspan", default: 1), c.at("align", default: auto)) }
+        else { (c, 1, auto) }
+      let attrs = (:)
+      let styles = ()
+      let ta = _css-halign(cell-align(cal, x, y))
+      if ta != none { styles.push("text-align: " + ta) }
+      if span > 1 { styles.push("grid-column: span " + str(span)) }
+      if styles.len() > 0 { attrs.insert("style", styles.join("; ")) }
+      row.push(html.elem(tag, attrs: attrs, body))
+      x += span
+      if x >= n {
+        out.push(html.elem("tr", row.join()))
+        row = ()
+        x = 0
+        y += 1
+      }
+    }
+    if row.len() > 0 { out.push(html.elem("tr", row.join())) ; y += 1 }
+    (out, y)
+  }
+  let headers = it.children.filter(c => c.func() == table.header)
+  let cells = it.children.filter(c => c.func() not in (table.header, table.footer))
+  let (head, y1) = rows(headers.map(h => h.children).flatten(), "th", 0)
+  let (body, _) = rows(cells, "td", y1)
+  html.elem("table",
+    attrs: if grid {(
+      class: "se-grid-table" + if fill { " se-grid-fill" } else { "" },
+      style: "grid-template-columns: " + cols.map(_css-track).join(" "),
+    )} else { (:) },
+    {
+      if head.len() > 0 { html.elem("thead", head.join()) }
+      html.elem("tbody", body.join())
+    })
+}
+
 #let math-html(body) = {
   // Font of the SVG equations (Typst draws the glyphs, so it only has to be installed where `calepin compile` runs). Inline MathML uses the web font declared by _math-font-face.
   show math.equation: set text(font: math-font)
@@ -191,6 +281,12 @@
         { it.base; _spacing-accents.at(it.accent) })
     } else { it }
   }
+  // Not math, but this is the rule every page applies: table captions go above
+  // the table, as is customary in scientific writing (the HTML export emits the
+  // <figcaption> before the <table>).
+  show figure.where(kind: table): set figure.caption(position: top)
+  // Columns and alignment of the tables (ignored by the HTML export otherwise)
+  show table: it => context { if target() == "html" { _html-table(it) } else { it } }
   _math-font-face()
   _math-fences()
   body

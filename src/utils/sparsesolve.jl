@@ -34,15 +34,21 @@ function sparse_whiten(H, y, σ2)
     s = 1 ./ sqrt.(vec(σ2))
     return Diagonal(s) * H, y .* s
 end
+# Full covariance: H ← W H with the block-diagonal W = blockdiag(C_b⁻¹), sparse when the blocks are small (covariance of the measurement points); a covariance of all the data makes W, hence the whitened operator, dense
+function sparse_whiten(H, y, R::NoiseCovariance)
+    nb = length(y) ÷ blocksize(R)
+    W = blockdiag([sparse(inv(block_factor(R, b))) for b in 1:nb]...)
+    return sparse(W * H), W * y
+end
 
-function sparse_cache(H::AbstractSparseMatrix, y::AbstractVecOrMat, nu, ns, σ2 = nothing)
+function sparse_cache(H::AbstractSparseMatrix, y::AbstractVecOrMat, nu, ns, noise = nothing)
     T = promote_type(eltype(H), eltype(y), Float64)
-    Hc, yc = sparse_whiten(SparseMatrixCSC{T,Int}(H), Vector{T}(vec(y)), σ2)
+    Hc, yc = sparse_whiten(SparseMatrixCSC{T,Int}(H), Vector{T}(vec(y)), noise)
     return SparseCache(Hc, yc, sparse(Hc' * Hc), Hc' * yc, nu, ns)
 end
 
 linear_cache(prob::InverseProblem{<:SparseOperator}, R = nothing) =
-    sparse_cache(prob.H.H, prob.y, prob.H.nu, prob.H.ns, noise_variances(R, prob.y))
+    sparse_cache(prob.H.H, prob.y, prob.H.nu, prob.H.ns, noise_model(R, prob.y))
 
 Base.eltype(::SparseCache{T}) where {T} = T
 ndata(c::SparseCache) = length(c.y)
@@ -184,6 +190,10 @@ Both norms are estimated by the power method ([`normest`](@ref), as `condest` in
 
 **Outputs**
 - `α0` - `Real`: initial regularization parameter
+
+**References**
+- M. Aucejo, O. De Smet. A multiplicative regularization for force reconstruction. *Mechanical Systems and Signal Processing*, 85:730–745, 2017. [doi:10.1016/j.ymssp.2016.09.011](https://doi.org/10.1016/j.ymssp.2016.09.011)
+- M. Aucejo, O. De Smet. A space-frequency multiplicative regularization for force reconstruction problems. *Mechanical Systems and Signal Processing*, 104:1–18, 2018. [doi:10.1016/j.ymssp.2017.10.027](https://doi.org/10.1016/j.ymssp.2017.10.027)
 """
 function select_parameter(::Heuristic, c::SparseCache, L::SmoothingOperator, W::AbstractMatrix{<:Real})
     apply_A, apply_Ainv, x0 = heuristic_operators(c, L)

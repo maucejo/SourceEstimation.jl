@@ -34,15 +34,21 @@ A third way to obtain the parameter is to treat it as a random variable and to e
 
 = Data fidelity term
 
-In `SourceEstimation.jl`, the noise is assumed Gaussian and centered (real Gaussian for real data, circular complex Gaussian for complex data) with a known *diagonal* (real, positive) covariance matrix $bold(R)$ (up to a scale factor, see the #link("bayesian.html")[Bayesian formulation]). The data fidelity term is then the weighted least-squares term (squared Mahalanobis distance):
+In `SourceEstimation.jl`, the noise is assumed Gaussian and centered (real Gaussian for real data, circular complex Gaussian for complex data) with a known covariance matrix $bold(R)$, symmetric (Hermitian for complex data) and positive definite (up to a scale factor, see the #link("bayesian.html")[Bayesian formulation]). The data fidelity term is then the weighted least-squares term (squared Mahalanobis distance):
 
 $ cal(F)(bold(y) - bold(H space.hair bold(u))) = norm(bold(y) - bold(H u))_bold(R)^2 = (bold(y) - bold(H space.hair u))^H bold(R)^(-1) (bold(y) - bold(H space.hair u)). $
 
-It is handled once and for all by *whitening*: $bold(H) <- bold(R)^(-1 slash 2) bold(H)$, $bold(y) <- bold(R)^(-1 slash 2) bold(y)$, after which the noise covariance is the identity. In `SourceEstimation.jl`, $bold(R)$ is given by the keyword `R` of `solve`, in one of the following forms:
+It is handled once and for all by *whitening*. With any factorization $bold(R) = bold(C) bold(C)^sf(H)$, the data fidelity reads $norm(bold(C)^(-1) (bold(y) - bold(H u)))_2^2$, so that the substitutions $bold(H) <- bold(C)^(-1) bold(H)$, $bold(y) <- bold(C)^(-1) bold(y)$ turn the noise covariance into the identity. For a diagonal $bold(R)$, $bold(C) = bold(R)^(1 slash 2)$ is the diagonal matrix of the noise standard deviations. When the measurement channels are correlated, $bold(R)$ is full and its square root is not obtained entry by entry: `SourceEstimation.jl` then uses the lower-triangular Cholesky factor $bold(C)$ of $bold(R)$, which plays the role of $bold(R)^(1 slash 2)$ and is cheaper to compute and to apply (triangular solves) than the symmetric square root. Both factors give the same whitened problem up to an orthogonal transformation of the data, hence the same solution.
+
+In `SourceEstimation.jl`, $bold(R)$ is given by the keyword `R` of `solve`, in one of the following forms:
 
 - `σ² * I`: the same variance $sigma^2$ for all the data;
 - one variance per datum: a vector of length `length(y)`, a matrix of the size of `y`, or the corresponding `Diagonal` matrix;
-- for space–frequency and space–time problems, whose data form an $n_y times n_s$ matrix, one variance per measurement point, the same for all the samples (frequencies or time steps): a vector of length $n_y$, or an $n_y times n_y$ `Diagonal` matrix.
+- for space–frequency and space–time problems, whose data form an $n_y times n_s$ matrix, one variance per measurement point, the same for all the samples (frequencies or time steps): a vector of length $n_y$, or an $n_y times n_y$ `Diagonal` matrix;
+- correlated measurement channels: a full $n_y times n_y$ covariance of the measurement points, the same for all the samples, or a vector of $n_s$ such matrices, one per frequency (the cross-spectral matrix of the noise generally depends on the frequency);
+- a full covariance of all the data, of size `length(y) × length(y)` in the order of `vec(y)`, for single-frequency, space–time and assembled problems. For a space–frequency problem, a covariance correlating the frequencies would couple their problems: only the covariances of the measurement points are accepted.
+
+A full matrix of the size of `y` is read as one variance per datum; wrap it in `Symmetric` or `Hermitian` to give a covariance when $n_y = n_s$.
 
 Without `R`, the noise covariance is taken as the identity.
 
