@@ -37,18 +37,21 @@ With $n_t$ time steps $t_k = (k-1) Delta t$, the displacement measured by sensor
 
 $ y_i (t_k) = sum_(l=1)^k sum_j h_(i j)(t_k - t_l) u_j (t_l) Delta t, $
 
-where $h_(i j)$ is the impulse response between point $j$ and sensor $i$. Stacking the time samples gives a block lower-triangular (Toeplitz) matrix $bold(H)$ of size $n_y n_t times n_u n_t$, acting on $"vec"(U)$ where $U$ is the $n_u times n_t$ matrix of the forces. For a modal model, $h_(i j)(t) = sum_n phi_n (x_i) phi_n (x_j) h_n (t)$ where $h_n (t)$ is the impulse response of the $n$-th single-degree-of-freedom mode. The modal basis of the steel beam and the impulse responses $h_n$ come from StructuralVibration.jl (`impulse_response` of a `Sdof`); the helper `convolution_matrix` of the documentation (see `_lib/setup.jl`) assembles them into the matrix $bold(H)$.
+where $h_(i j)$ is the impulse response between point $j$ and sensor $i$. Stacking the time samples gives a block lower-triangular (Toeplitz) matrix $bold(H)$ of size $n_y n_t times n_u n_t$, acting on $"vec"(U)$ where $U$ is the $n_u times n_t$ matrix of the forces. For a modal model, $h_(i j)(t) = sum_n phi_n (x_i) phi_n (x_j) h_n (t)$ where $h_n (t)$ is the impulse response of the $n$-th single-degree-of-freedom mode. The modal basis of the steel beam and the impulse responses $h_n$ of the modes (unit modal masses) come from StructuralVibration.jl (`impulse_response` of a `Sdof`). The impulse responses $h_(i j)(t_k)$ are stacked in an array of size $n_y times n_u times n_t$, which `convolution_matrix` assembles into the matrix $bold(H)$ (see the #link("../theory/data-preparation.html")[data preparation] page, which also covers state-space models).
 ```julia
 import StructuralVibration as SV
-using StructuralVibration: Beam, modefreq, modeshape, agwn
+using StructuralVibration: Beam, modefreq, modeshape, agwn, Sdof, impulse_response
 
 beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 t = range(0, 0.06, length = 150)                 # 60 ms, Δt ≈ 0.40 ms
 ωn, kn = modefreq(beam, 1 / (2.5 * step(t)))     # modes below fs / 2.5
+grid(n) = collect(range(0, 1, length = n + 2)[2:end-1]) # n equally spaced interior points
 xm, xu = grid(12), grid(9)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 
-H = convolution_matrix(ωn, 0.01, ϕm, ϕu, t);
+hmodes = [impulse_response(Sdof(1.0, ω / 2π, 0.01), t) for ω in ωn] # modal impulse responses
+h = stack(ϕm * Diagonal([hn[k] for hn in hmodes]) * transpose(ϕu) for k in eachindex(t)) # ny × nu × nt
+H = convolution_matrix(h, step(t));
 @printf "%d modes, H is %d × %d\n" length(ωn) size(H)...
 ```
 

@@ -31,6 +31,8 @@ Internal functions are not part of the public API and may change without notice.
   align: left,
   table.header([*Name*], [*Kind*], [*Section*], [*Summary*]),
   [#link(<api-InverseProblem>)[`InverseProblem`]], [type], [Problem], [Linear inverse problem `y = H u + n`.],
+  [#link(<api-convolution_matrix>)[`convolution_matrix`]], [function], [Data preparation], [Block lower-triangular (Toeplitz) convolution matrix of a space–time problem, built from sampled impulse responses.],
+  [#link(<api-noise_variance>)[`noise_variance`]], [function], [Data preparation], [Variance of a white noise added to the noise-free signal `x` with a signal-to-noise ratio of `snr_dB` decibels:],
   [#link(<api-Lq>)[`Lq`]], [type], [Regularization terms], [`ℓq` (quasi-)norm regularization term `R(u) = ‖L u‖_q^q = Σᵢ |(L u)ᵢ|^q` - equivalently, a generalized Gaussian prior of shape `q` (Aucejo, JSV 2014).],
   [#link(<api-Lpq>)[`Lpq`]], [type], [Regularization terms], [Mixed `ℓp,q` regularization term for matrix unknowns (rows = reconstruction points, columns = frequencies or time samples):],
   [#link(<api-ARD>)[`ARD`]], [type], [Regularization terms], [Automatic Relevance Determination prior of the #link(<api-Bayesian>)[`Bayesian`] formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.],
@@ -121,6 +123,156 @@ prob = InverseProblem(H, y)
 Hs = [randn(ComplexF64, 20, 30) for _ in 1:50] # space–frequency: one FRF matrix per frequency
 Y = randn(ComplexF64, 20, 50)
 prob = InverseProblem(Hs, Y) # u is a 30 × 50 matrix
+```
+
+]
+
+= Data preparation
+
+Helpers to set up a problem from impulse responses or a state-space model, and to model the measurement noise.
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `convolution_matrix` <api-convolution_matrix>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+convolution_matrix(h, Δt)
+```
+
+Block lower-triangular (Toeplitz) convolution matrix of a space–time problem, built from sampled impulse responses. With `nt` time steps `t_k = (k - 1) Δt`, the discrete convolution reads
+
+```
+y(t_k) = Σ_{l ≤ k} h(t_k - t_l) u(t_l) Δt
+```
+
+so that `vec(Y) = H vec(U)`, where `Y` is the `ny × nt` matrix of the responses and `U` the `nu × nt` matrix of the sources (rows = points, columns = time steps). `InverseProblem(H, Y)` then defines a space–time problem whose unknown is a `nu × nt` matrix.
+
+The impulse responses may come from any model (modal, finite elements) or from measurements; the first time sample must correspond to `t = 0`.
+
+*Inputs*
+
+- `h` - `AbstractArray{<:Number, 3}` or `AbstractVector{<:Number}`: impulse responses, `h[i, j, k]` being the response of point `i` to a unit impulse at point `j`, sampled at `t_k`, of size `ny × nu × nt` (a vector of length `nt` for a single input and a single output)
+- `Δt` - `Real`: time step
+
+*Outputs*
+
+- `H` - `Matrix`: convolution matrix, of size `(ny nt) × (nu nt)`
+
+*Example*
+
+```julia
+#| eval: false
+# Modal impulse responses h(t) = Σₙ ϕm,ₙ ϕr,ₙᵀ hₙ(t) (unit modal masses), hₙ sampled on t
+h = stack(ϕm * Diagonal([hn[k] for hn in hmodes]) * transpose(ϕr) for k in eachindex(t))
+H = convolution_matrix(h, step(t))
+prob = InverseProblem(H, Y)          # Y: ny × nt measurements
+```
+
+#html.elem("hr", attrs: (class: "se-api-sep"))
+
+```julia
+#| eval: false
+convolution_matrix(A, B, C, D, nt)
+convolution_matrix(A, B, C, nt)
+convolution_matrix(dss::DiscreteStateSpace, C, D, nt)
+convolution_matrix(dss::DiscreteStateSpace, C, nt)
+```
+
+Block lower-triangular (Toeplitz) convolution matrix of a space–time problem, built from the discrete-time state-space model
+
+```
+x_{k+1} = A x_k + B u_k
+y_k     = C x_k + D u_k
+```
+
+over the `nt` time steps `t_1, …, t_nt` following an initial time `t_0` at which the state and the input vanish (`x_0 = 0`, `u_0 = 0`, as in MSSP 2019, Eq. (20)). Its blocks are the Markov parameters of the model: `D` on the diagonal and `C A^(m-1) B` on the `m`-th block subdiagonal, so that `vec(Y) = H vec(U)` with `Y` the `ny × nt` matrix of the outputs and `U` the `nu × nt` matrix of the inputs. The time step is contained in the discretization of the model: unlike the method on impulse responses, the blocks are not multiplied by `Δt`. A continuous-time model must be discretized first (zero-order hold, time integration scheme, …).
+
+Some discretizations give models in which the input enters at two consecutive time steps, e.g. a first-order hold (FOH) or a time integration scheme (Newmark, generalized-α, …):
+
+```
+x_{k+1} = A x_k + Bp u_{k+1} + Bm u_k
+y_k     = C x_k + D u_k
+```
+
+They are handled by passing `B = (Bp, Bm)`, with or without `D`: with `z_k = x_k - Bp u_k`, the model is the standard one with the input matrix `A Bp + Bm` and the feedthrough `D + C Bp`. The blocks are therefore `D + C Bp` on the diagonal and `C A^(m-1) (A Bp + Bm)` on the `m`-th block subdiagonal (MSSP 2019, Eqs. (17)–(20), where `Bp`, `Bm` and `C` are denoted `B⁺`, `B⁻` and `O`, and `D = 0`).
+
+With StructuralVibration.jl loaded, the discrete-time model may also be given as a `DiscreteStateSpace` (built with `c2d` or `ss_model`/`ss_modal_model`), whose state equation `z_{k+1} = Ad z_k + Bd u_k + Bdp u_{k+1}` gives `A = Ad` and `B = (Bdp, Bd)`. The time step of a problem solved by StructuralVibration.jl from a zero initial state is `t_0` (first column of the force matrix, which must vanish): the measurements are the columns `2:end` of its solution.
+
+For non-zero initial conditions (`x_0`, `u_0`), the free response of the model must be subtracted from the measurements before the inversion (MSSP 2019, Eq. (20)).
+
+*Inputs*
+
+- `A` - `AbstractMatrix`: state matrix, `n × n`
+- `dss` - `DiscreteStateSpace`: discrete-time model of StructuralVibration.jl (in place of `A` and `B`)
+- `B` - `AbstractMatrix` or `Tuple{AbstractMatrix, AbstractMatrix}`: input matrix `n × nu`, or input matrices `(Bp, Bm)` of the inputs at the steps `k + 1` and `k`, both `n × nu`
+- `C` - `AbstractMatrix`: output (observation) matrix, `ny × n`
+- `D` - `AbstractMatrix`: feedthrough matrix, `ny × nu` (zero when omitted)
+- `nt` - `Integer`: number of time steps
+
+*Outputs*
+
+- `H` - `Matrix`: convolution matrix, of size `(ny nt) × (nu nt)`
+
+*Example*
+
+```julia
+#| eval: false
+H = convolution_matrix(A, B, C, D, nt)          # x_{k+1} = A x_k + B u_k, y_k = C x_k + D u_k
+H = convolution_matrix(A, (Bp, Bm), C, nt)      # generalized-α, y_k = C x_k (MSSP 2019)
+H = convolution_matrix(A, (Bp, Bm), C, D, nt)   # e.g. FOH discretization, y_k = C x_k + D u_k
+prob = InverseProblem(H, Y)                     # Y: ny × nt measurements
+
+using StructuralVibration                       # Bdp ≠ 0 for FOH(): input at two consecutive steps
+dss = c2d(ss_model(K, M, Cv), Δt, FOH())        # state z = [x; ẋ], Cv: damping matrix
+H = convolution_matrix(dss, [I zeros(n, n)], nt) # displacements of the n degrees of freedom
+```
+
+*References*
+
+- M. Aucejo, O. De Smet, J.-F. Deü. On a space-time regularization for force reconstruction problems. _Mechanical Systems and Signal Processing_, 118:549–567, 2019. #link("https://doi.org/10.1016/j.ymssp.2018.09.002")[doi:10.1016/j.ymssp.2018.09.002]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `noise_variance` <api-noise_variance>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+noise_variance(x, snr_dB)
+```
+
+Variance of a white noise added to the noise-free signal `x` with a signal-to-noise ratio of `snr_dB` decibels:
+
+```
+σ² = mean(|x|²) / 10^(snr_dB / 10)
+```
+
+The mean is taken along the last dimension, as in `agwn` of StructuralVibration.jl: one variance for a vector, one variance per row (measurement point) for a matrix `ny × ns` (frequencies or time steps). The result is the noise covariance expected by the keyword `R` of #link(<api-solve>)[`solve`]: `σ² * I` for a vector, the vector of the variances (one per measurement point) for a matrix.
+
+*Inputs*
+
+- `x` - `AbstractVector` or `AbstractMatrix`: noise-free signal
+- `snr_dB` - `Real`: signal-to-noise ratio, in dB
+
+*Outputs*
+
+- `σ²` - `Real` (vector `x`) or `Vector` (matrix `x`, one variance per row): noise variance
+
+*Example*
+
+```julia
+#| eval: false
+y0 = H * uref
+y = agwn(y0, 30) # StructuralVibration.jl
+sol = solve(InverseProblem(H, y), Bayesian(Lq(1.0)); R = noise_variance(y0, 30) * I)
 ```
 
 ]

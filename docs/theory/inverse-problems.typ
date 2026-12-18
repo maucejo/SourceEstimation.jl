@@ -9,7 +9,7 @@
 
 #title()
 
-This page introduces the class of problems addressed by `SourceEstimation.jl` and explains why a naive inversion fails. The next pages describe the #link("regularization.html")[regularization strategies], their #link("bayesian.html")[Bayesian interpretation], the #link("algorithms.html")[algorithms] and the #link("uncertainty.html")[posterior uncertainty].
+This page introduces the class of problems addressed by `SourceEstimation.jl` and explains why a naive inversion fails. The next pages describe the #link("data-preparation.html")[construction of the forward model from impulse responses or state-space models], the #link("regularization.html")[regularization strategies], their #link("bayesian.html")[Bayesian interpretation], the #link("algorithms.html")[algorithms] and the #link("uncertainty.html")[posterior uncertainty].
 
 = Real or complex data
 
@@ -56,7 +56,7 @@ In the time domain, the response is the convolution of the forces with the impul
 
 $ bold(y)(t_k) = sum_(l=1)^k bold(h)(t_k - t_l) space.thin bold(u)(t_l) Delta t, $
 
-which defines a block lower-triangular Toeplitz matrix $bold(H) in bb(R)^(n_y n_t times n_u n_t)$ acting on $"vec"(bold(U))$, $bold(U) in bb(R)^(n_u times n_t)$ @Aucejo2019b.
+which defines a block lower-triangular Toeplitz matrix $bold(H) in bb(R)^(n_y n_t times n_u n_t)$ acting on $"vec"(bold(U))$, $bold(U) in bb(R)^(n_u times n_t)$ @Aucejo2019b. This matrix is built by `convolution_matrix`, from sampled impulse responses or from a discrete-time state-space model (see #link("data-preparation.html")[data preparation]).
 
 == A common layout
 

@@ -9,7 +9,7 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
-= v0.1.0 — in development
+= v0.1.0
 
 #badges(
   badge[first release],
@@ -22,6 +22,7 @@ First public version of the package. It gathers, behind a single interface `solv
 
 - `InverseProblem` for single-frequency, space–frequency (vector of FRF matrices or 3D array), space–time (block convolution matrix) and assembled (sparse) problems.
 - Real and complex data; known noise covariance (`σ² * I`, vector or matrix of variances, one variance per measurement point, or full covariance of correlated measurement channels, common or one per frequency), handled by whitening with its Cholesky factor.
+- Data preparation: `convolution_matrix` assembles the block convolution matrix of a space–time problem from sampled impulse responses or from a discrete-time state-space model `(A, B, C, D)`, including models whose input enters at two consecutive time steps (`B = (Bp, Bm)`, time integration schemes such as the generalized-α method); with StructuralVibration.jl loaded, directly from a `DiscreteStateSpace` (package extension); `noise_variance` gives the variance of a noise added at a given signal-to-noise ratio, to be passed as `R`.
 
 == Regularization
 
@@ -46,4 +47,4 @@ First public version of the package. It gathers, behind a single interface `solv
 
 == Documentation
 
-- This website: getting started, five tutorials, the theory of the methods with their references, and the API reference generated from the docstrings.
+- This website: getting started, six tutorials, the theory of the methods with their references, and the API reference generated from the docstrings.

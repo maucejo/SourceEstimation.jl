@@ -121,6 +121,9 @@ title = "Theory"
   target = "theory/inverse-problems.typ"
 
   [[sidebar.section.item]]
+  target = "theory/data-preparation.typ"
+
+  [[sidebar.section.item]]
   target = "theory/regularization.typ"
 
   [[sidebar.section.item]]

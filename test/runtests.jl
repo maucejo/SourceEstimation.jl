@@ -33,6 +33,76 @@ const ωn5, ωn6 = (5π)^2 * 50, (6π)^2 * 50
         @test SourceEstimation.unknown_size(InverseProblem(randn(4, 3, 5), randn(4, 5))) == (3, 5)
     end
 
+    @testset "Data preparation" begin
+        rng = Xoshiro(3)
+        ny, nu, nt, Δt = 3, 2, 7, 0.1
+        h = randn(rng, ny, nu, nt)
+        U = randn(rng, nu, nt)
+        H = convolution_matrix(h, Δt)
+        @test size(H) == (ny * nt, nu * nt)
+        # discrete convolution y(t_k) = Σ_{l ≤ k} h(t_k - t_l) u(t_l) Δt
+        Y = [sum(h[i, j, k - l + 1] * U[j, l] * Δt for j in 1:nu, l in 1:k) for i in 1:ny, k in 1:nt]
+        @test reshape(H * vec(U), ny, nt) ≈ Y
+        # causality: block lower-triangular (blocks ny × nu)
+        @test all(iszero(H[(k - 1) * ny + 1:k * ny, (l - 1) * nu + 1:l * nu]) for k in 1:nt, l in 1:nt if l > k)
+        @test SourceEstimation.unknown_size(InverseProblem(H, Y)) == (nu, nt)
+        # single input, single output: Toeplitz matrix of the impulse response
+        hs = randn(rng, nt)
+        @test convolution_matrix(hs, Δt) ≈ [i >= j ? hs[i - j + 1] * Δt : 0.0 for i in 1:nt, j in 1:nt]
+        @test eltype(convolution_matrix(ComplexF64.(hs), Δt)) == ComplexF64
+
+        # state-space model x_{k+1} = A x_k + B u_k, y_k = C x_k + D u_k, zero initial state
+        n = 4
+        A = 0.5 * randn(rng, n, n) / sqrt(n)
+        B, C, D = randn(rng, n, nu), randn(rng, ny, n), randn(rng, ny, nu)
+        x = zeros(n)
+        Yss = similar(U, ny, nt)
+        for k in 1:nt
+            Yss[:, k] = C * x + D * U[:, k]
+            x = A * x + B * U[:, k]
+        end
+        Hss = convolution_matrix(A, B, C, D, nt)
+        @test size(Hss) == (ny * nt, nu * nt)
+        @test reshape(Hss * vec(U), ny, nt) ≈ Yss
+        # same matrix from the Markov parameters, without time step
+        @test Hss ≈ convolution_matrix(SourceEstimation.markov_parameters(A, B, C, D, nt), 1.0)
+        @test convolution_matrix(A, B, C, nt) ≈ convolution_matrix(A, B, C, zero(D), nt)
+        @test_throws DimensionMismatch convolution_matrix(A, B, C, randn(ny, nu + 1), nt)
+        @test_throws DimensionMismatch convolution_matrix(A, randn(n + 1, nu), C, D, nt)
+        @test_throws DimensionMismatch convolution_matrix(randn(n, n + 1), B, C, D, nt)
+
+        # input at two consecutive steps (FOH, generalized-α, MSSP 2019, Eq. (17), O = C):
+        # x_{k+1} = A x_k + Bp u_{k+1} + Bm u_k, y_k = C x_k + D u_k, with x_0 = 0 and u_0 = 0
+        Bp, Bm = randn(rng, n, nu), randn(rng, n, nu)
+        x = Bp * U[:, 1]
+        Yga, Yfoh = similar(U, ny, nt), similar(U, ny, nt)
+        for k in 1:nt
+            Yga[:, k] = C * x
+            Yfoh[:, k] = C * x + D * U[:, k]
+            k < nt && (x = A * x + Bp * U[:, k + 1] + Bm * U[:, k])
+        end
+        Hga = convolution_matrix(A, (Bp, Bm), C, nt)
+        @test reshape(Hga * vec(U), ny, nt) ≈ Yga
+        Hfoh = convolution_matrix(A, (Bp, Bm), C, D, nt)
+        @test reshape(Hfoh * vec(U), ny, nt) ≈ Yfoh
+        # blocks of MSSP 2019, Eq. (20) (D = 0): C Bp on the diagonal, C A^(m-1) (A Bp + Bm) below
+        blk(k, l) = Hga[(k - 1) * ny + 1:k * ny, (l - 1) * nu + 1:l * nu]
+        @test blk(1, 1) ≈ C * Bp
+        @test blk(2, 1) ≈ C * (A * Bp + Bm)
+        @test blk(4, 2) ≈ C * A * (A * Bp + Bm)
+        @test iszero(blk(1, 2))
+        @test Hfoh ≈ Hga + kron(I(nt), D)
+        @test_throws DimensionMismatch convolution_matrix(A, (Bp, randn(n, nu + 1)), C, nt)
+
+        # noise variance: mean energy over the last dimension / SNR
+        x = randn(rng, ComplexF64, 50)
+        @test noise_variance(x, 20) ≈ sum(abs2, x) / 50 / 100
+        X = randn(rng, 4, 60) .* [1, 2, 3, 4]
+        σ² = noise_variance(X, 10)
+        @test σ² ≈ [sum(abs2, X[i, :]) / 60 / 10 for i in 1:4]
+        @test noise_variance(X[2, :], 10) ≈ σ²[2]
+    end
+
     @testset "Regularization terms" begin
         @test_throws ArgumentError Lq(0.0)
         @test_throws ArgumentError Lq(3.0)
@@ -1330,4 +1400,29 @@ using Makie
     prob = InverseProblem([randn(rng, ComplexF64, 8, 5) for _ in 1:3], randn(rng, ComplexF64, 8, 3))
     @test picardplot(prob; sample = 2) isa Makie.Figure
     @test_throws ArgumentError picardplot(prob)
+end
+
+import StructuralVibration as SV
+
+@testset "StructuralVibration extension: state-space convolution matrix" begin
+    @test Base.get_extension(SourceEstimation, :SourceEstimationStructuralVibrationExt) !== nothing
+    rng = Xoshiro(5)
+    # 3-dof spring–mass chain, displacements of the 3 masses
+    K = [2.0 -1 0; -1 2 -1; 0 -1 1] .* 1e4
+    M = Diagonal([1.0, 2.0, 1.5]) |> Matrix
+    Cv = 1e-4 * K + 0.5 * M
+    nd, nt, Δt = 3, 40, 2e-3
+    t = range(0, step = Δt, length = nt + 1)
+    F = zeros(nd, nt + 1)
+    F[:, 2:end] = randn(rng, nd, nt)              # zero input at t_0
+    Cobs = [Matrix(1.0I, nd, nd) zeros(nd, nd)]   # z = [x; ẋ]
+    for alg in (SV.ZOH(), SV.FOH())
+        dss = SV.c2d(SV.ss_model(K, M, Cv), Δt, alg)
+        H = convolution_matrix(dss, Cobs, nt)
+        @test H ≈ convolution_matrix(dss.Ad, (dss.Bdp, dss.Bd), Cobs, nt)
+        @test H ≈ convolution_matrix(dss, Cobs, zeros(nd, nd), nt)
+        # time solver of StructuralVibration from a zero initial state: samples t_1, …, t_nt
+        sol = SV.solve(SV.StateSpaceTimeProblem(K, M, Cv, F, (zeros(nd), zeros(nd)), t), alg; progress = false)
+        @test reshape(H * vec(F[:, 2:end]), nd, nt) ≈ sol.u[:, 2:end]
+    end
 end

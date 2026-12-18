@@ -19,6 +19,7 @@ The methods implemented in SourceEstimation.jl have been developed and published
   [Full Bayesian inference], [`Bayesian`], [@Aucejo2018c],
   [Optimal Bayesian regularization (hierarchical MAP)], [`Bayesian`, `MAP`], [@Aucejo2019a],
   [Space–time regularization], [space–time `InverseProblem`], [@Aucejo2019b],
+  [Convolution matrix of a state-space model], [`convolution_matrix`], [@Aucejo2019b],
   [General iteratively reweighted algorithm], [`IR`], [@Aucejo2019c],
   [Multi-parameter multiplicative regularization (MPMR)], [`multiparameter = true`], [@Aucejo2020a],
   [Multiplicative mixed-norm algorithm], [`Multiplicative(Lpq(…))`], [@Aucejo2020b],

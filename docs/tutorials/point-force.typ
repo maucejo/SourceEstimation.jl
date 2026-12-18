@@ -48,6 +48,7 @@ L, b, h = 1.0, 0.03, 0.01
 beam = Beam(L, b * h, b * h^3 / 12, 2.1e11, 7850.)   # L, S, I, E, ρ
 ωn, kn = modefreq(beam, 5000.) # natural frequencies (rad/s), wavenumbers
 
+grid(n) = collect(range(0, 1, length = n + 2)[2:end-1]) # n equally spaced interior points
 xm = grid(40) # sensor positions
 xu = grid(31) # reconstruction points
 ϕm = modeshape(beam, kn, xm)

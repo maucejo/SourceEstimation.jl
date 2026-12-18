@@ -41,6 +41,7 @@ using StructuralVibration: Beam, ModalFRFProblem, modefreq, modeshape, agwn
 
 beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 ωn, kn = modefreq(beam, 5000.)
+grid(n) = collect(range(0, 1, length = n + 2)[2:end-1]) # n equally spaced interior points
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 

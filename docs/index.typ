@@ -34,7 +34,7 @@ include(isfile("_lib/setup.jl") ? "_lib/setup.jl" : "../_lib/setup.jl")
 
 #features(
   card(icon: [📡], title: [Time & frequency domains], color: julia.blue)[
-    Single or multi-frequency problems with one FRF matrix per frequency, SISO/MIMO convolution problems in the time domain, or any linear operator $bold(y) = bold(H space.hair u)$.
+    Single or multi-frequency problems with one FRF matrix per frequency, SISO/MIMO convolution problems in the time domain, built from impulse responses or state-space models, or any linear operator $bold(y) = bold(H space.hair u)$.
   ],
   card(icon: [🎯], title: [Priors for every source], color: julia.red)[
     `Lq` norms from sparse (`q ≤ 1`) to smooth (`q = 2`), space–frequency mixed norms `Lpq`, and region-wise `Groups` with their own smoothing operators.
@@ -68,19 +68,37 @@ sol  = solve(prob, reg)                             # default algorithm (IR)
 sol.u, sol.λ, sol.hyper                             # reconstructed field, parameters
 ```
 
+== Setting up the data
+
+#lead[Helpers turn a structural model and a noise level into the inputs of `solve`: the convolution matrix of a space–time problem, from sampled impulse responses or from a discrete-time state-space model, and the variance of the measurement noise.]
+
+```julia
+#| eval: false
+H = convolution_matrix(h, Δt)                 # impulse responses h: ny × nu × nt
+H = convolution_matrix(A, B, C, D, nt)        # x_{k+1} = A x_k + B u_k, y_k = C x_k + D u_k
+H = convolution_matrix(A, (Bp, Bm), C, D, nt) # input at two steps: FOH, generalized-α
+H = convolution_matrix(dss, C, nt)            # DiscreteStateSpace of StructuralVibration.jl
+
+σ² = noise_variance(Y0, 25.)                  # noise added at 25 dB, one variance per sensor
+prob = InverseProblem(H, Y)
+sol = solve(prob, Bayesian(Lq(1.)); R = σ²)   # known noise covariance
+```
+
 == What's inside
 
 #split(
   [
     - *Problems* -- `InverseProblem` for single-frequency, space–frequency, space–time and assembled (sparse) problems, real or complex, with a known noise covariance (diagonal, or full for correlated channels).
 
+    - *Data preparation* -- `convolution_matrix` (impulse responses, state-space models `(A, B, C, D)` or `(A, (Bp, Bm), C, D)`, `DiscreteStateSpace` of StructuralVibration.jl), `noise_variance`.
+
     - *Regularization terms* -- `Lq`, `Lpq`, `ARD`, `Groups`, finite-difference operators `diff_operator`, `space_sample_operator`, `sample_rows`.
 
     - *Formulations* -- `Additive`, `Multiplicative`, `Bayesian` (with `Estimated()` or `Fixed()` hyperparameters).
-
-    - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `Heuristic`, `LambdaMax`.
   ],
   [
+    - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `Heuristic`, `LambdaMax`.
+
     - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization), `Gibbs` (full Bayesian inference, several chains, `u_step = ModeApproximation()` or `ScaleMixture()`); `Bayesian(ARD())` gives the relevance vector regression.
 
     - *Uncertainty* -- `posterior_std`, `posterior_covariance`, `posterior_samples`, `credible_interval`.
@@ -97,21 +115,22 @@ sol.u, sol.λ, sol.hyper                             # reconstructed field, para
 import StructuralVibration as SV
 using StructuralVibration: Beam, ModalFRFProblem, modefreq, modeshape, agwn
 
-beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)  # L, S, I, E, ρ: simply supported steel beam
-ωn, kn = modefreq(beam, 5000.)                 # natural frequencies and wavenumbers
-xm, xr = grid(40), grid(31)                    # sensors and reconstruction points
+beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)           # L, S, I, E, ρ: simply supported steel beam
+ωn, kn = modefreq(beam, 5000.)                          # natural frequencies and wavenumbers
+grid(n) = collect(range(0, 1, length = n + 2)[2:end-1]) # n equally spaced interior points
+xm, xr = grid(40), grid(31)                             # sensors and reconstruction points
 ϕm, ϕr = modeshape(beam, kn, xm), modeshape(beam, kn, xr)
+f0 = (ωn[5] + ωn[6]) / 4π                               # between the 5th and 6th modes (Hz)
 
-f0 = (ωn[5] + ωn[6]) / 4π                      # between the 5th and 6th modes (Hz)
 prob_frf = ModalFRFProblem(ωn, 0.01, f0, ϕm, ϕr)
-H = SV.solve(prob_frf; quantity = SV.Acceleration(), progress = false).u[:, :, 1];   # accelerance (40 × 31)
+H = SV.solve(prob_frf; quantity = SV.Acceleration(), progress = false).u[:, :, 1] # accelerance (40 × 31)
 
-uref = zeros(ComplexF64, 31); uref[9] = 1      # unit point force
-y = agwn(H * uref, 26)                         # noisy measurements
+uref = zeros(ComplexF64, 31); uref[9] = 1 # unit point force
+y = agwn(H * uref, 26)                    # noisy measurements
 
 prob = InverseProblem(H, y)
 tik = solve(prob, Additive(Lq(2.0); λ = GCV()))
-sbr = solve(prob, Bayesian(Lq(1.0)));          # q is estimated
+sbr = solve(prob, Bayesian(Lq(1.0))) # q is estimated
 ```
 
 ```julia
@@ -148,7 +167,7 @@ info(name) = only(v for v in values(deps) if v.name == name)
 se = info("SourceEstimation")
 pkgver(name) = (v = info(name).version; v === nothing ? "stdlib" : "v" * string(v))
 rows = [(Code("SourceEstimation"), "v" * string(se.version), "the package itself")]
-push!(rows, (Code("StructuralVibration"), pkgver("StructuralVibration"), "synthetic data of the tutorials"))
+push!(rows, (Code("StructuralVibration"), pkgver("StructuralVibration"), "synthetic data of the tutorials; optional extension (DiscreteStateSpace models)"))
 for (name, role) in [("LinearAlgebra", "dense factorizations, SVD"),
                      ("SparseArrays", "sparse operators, CHOLMOD"),
                      ("SpecialFunctions", "log-Gamma of the Bayesian priors, MCMC diagnostics"),

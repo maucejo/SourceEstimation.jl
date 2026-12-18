@@ -25,30 +25,7 @@ using SourceEstimation: Fixed
 # Synthetic data are generated with StructuralVibration.jl. Both packages export `solve`:
 # StructuralVibration is imported under the name SV and only the needed names are brought in.
 import StructuralVibration as SV
-using StructuralVibration: Beam, ModalFRFProblem, modefreq, modeshape, agwn, Sdof, impulse_response
-
-# --- Helpers of the tutorials ------------------------------------------------------------
-
-"""`n` equally spaced interior points of a beam of length `L`."""
-grid(n, L = 1.0) = collect(range(0, L, length = n + 2)[2:end-1])
-
-"""Variance of the noise added by `agwn(x, snr_dB)`: one value for a vector, one value per row (measurement point) for a matrix."""
-noise_variance(x::AbstractVector, snr_dB) = mean(abs2, x) / 10^(snr_dB / 10)
-noise_variance(x::AbstractMatrix, snr_dB) = vec(mean(abs2, x; dims = 2)) ./ 10^(snr_dB / 10)
-
-"""Block lower-triangular (Toeplitz) convolution matrix of size `(ny nt) × (nu nt)` acting on `vec(U)`, `U` being `nu × nt` (rows = points, columns = time steps). The impulse responses are computed mode by mode with StructuralVibration.jl: `h(t) = Σₙ ϕm,ₙ ϕr,ₙᵀ hₙ(t)`."""
-function convolution_matrix(ωn, ξ, ϕm, ϕr, t)
-    ny, nu, nt = size(ϕm, 1), size(ϕr, 1), length(t)
-    hmodes = [impulse_response(Sdof(1.0, ω / 2π, ξ), t) for ω in ωn]
-    H = zeros(ny * nt, nu * nt)
-    for k in 1:nt
-        hk = ϕm * Diagonal([h[k] for h in hmodes]) * transpose(ϕr) .* step(t)
-        for l in 1:(nt - k + 1)
-            H[(k + l - 2) * ny + 1:(k + l - 1) * ny, (l - 1) * nu + 1:l * nu] = hk
-        end
-    end
-    return H
-end
+using StructuralVibration: Beam, ModalFRFProblem, modefreq, modeshape, agwn
 
 const JULIA_COLORS = (blue = colorant"#4063D8", red = colorant"#CB3C33",
                       green = colorant"#389826", purple = colorant"#9558B2")

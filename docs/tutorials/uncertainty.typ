@@ -40,7 +40,7 @@ The noise precision $tau_n$ scales the noise covariance `R`. With the Bayesian f
 
 = Known noise covariance
 
-We reuse the mixed excitation of the #link("groups.html")[group regularization tutorial]. The noise added by `agwn` is Gaussian with a known variance, given by the helper `noise_variance` of the documentation (`σ² = mean(|y₀|²) / SNR`). It is passed to `solve` through the keyword `R`, which accepts `σ² * I`, a vector of variances, a `Diagonal` matrix, or one variance per measurement point for matrix data. For correlated measurement channels, `R` can also be a full covariance matrix, whitened with its Cholesky factor (see the #link("../theory/regularization.html#data-fidelity-term")[theory page]).
+We reuse the mixed excitation of the #link("groups.html")[group regularization tutorial]. The noise added by `agwn` is Gaussian with a known variance, given by `noise_variance` (`σ² = mean(|y₀|²) / SNR`). It is passed to `solve` through the keyword `R`, which accepts `σ² * I`, a vector of variances, a `Diagonal` matrix, or one variance per measurement point for matrix data. For correlated measurement channels, `R` can also be a full covariance matrix, whitened with its Cholesky factor (see the #link("../theory/regularization.html#data-fidelity-term")[theory page]).
 
 ```julia
 import StructuralVibration as SV
@@ -48,6 +48,7 @@ using StructuralVibration: Beam, ModalFRFProblem, modefreq, modeshape, agwn
 
 beam = Beam(1.0, 3e-4, 2.5e-9, 2.1e11, 7850.)
 ωn, kn = modefreq(beam, 5000.)
+grid(n) = collect(range(0, 1, length = n + 2)[2:end-1]) # n equally spaced interior points
 xm, xu = grid(40), grid(31)
 ϕm, ϕu = modeshape(beam, kn, xm), modeshape(beam, kn, xu)
 f0 = (ωn[5] + ωn[6]) / 4π

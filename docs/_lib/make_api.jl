@@ -18,6 +18,8 @@ const OUT = joinpath(dirname(@__DIR__), "reference", "api.typ")
 const SECTIONS = [
     ("Problem", "Definition of the inverse problem `y = H u + n`.",
      [:InverseProblem]),
+    ("Data preparation", "Helpers to set up a problem from impulse responses or a state-space model, and to model the measurement noise.",
+     [:convolution_matrix, :noise_variance]),
     ("Regularization terms", "Priors on the sources: ℓq norms, mixed norms, ARD prior and region-wise groups.",
      [:Lq, :Lpq, :ARD, :Groups]),
     ("Smoothing operators", "Finite-difference operators and helpers for vectorized space–frequency or space–time problems.",

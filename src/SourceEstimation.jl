@@ -15,6 +15,7 @@ sol.u                                               # reconstructed field
 ```
 
 * Problem:          [`InverseProblem`](@ref)
+* Data preparation: [`convolution_matrix`](@ref) (space–time operator, from impulse responses or a state-space model), [`noise_variance`](@ref) (noise covariance `R`)
 * Regularization terms (priors): [`Lq`](@ref), [`Lpq`](@ref), [`ARD`](@ref), [`Groups`](@ref)
 * Formulations:     [`Additive`](@ref), [`Multiplicative`](@ref), [`Bayesian`](@ref)
 * Parameter choice: [`LCurve`](@ref), [`GCV`](@ref), [`BayesEstimator`](@ref), [`Heuristic`](@ref)
@@ -29,7 +30,7 @@ module SourceEstimation
 using LinearAlgebra
 using Random: Random, AbstractRNG
 using SparseArrays: SparseArrays, AbstractSparseMatrix, SparseMatrixCSC, sparse, spdiagm, blockdiag, findnz, rowvals, nonzeros, nzrange
-using Statistics: quantile, median
+using Statistics: quantile, median, mean
 using SpecialFunctions: loggamma, digamma, erfinv
 
 # Types ------------------------------------------------------------------------------------
@@ -64,6 +65,9 @@ include("utils/bayes.jl")     # real / complex Bayesian model
 
 include("utils/fdiff.jl")    # finite-difference smoothing operators
 export fd_weights, diff_operator, space_sample_operator, sample_rows
+
+include("utils/data.jl")     # data preparation: convolution matrix, noise variance
+export convolution_matrix, noise_variance
 
 include("utils/posterior.jl")  # posterior precision, perturbation–optimization, block solves
 include("utils/uncertainty.jl") # posterior samples and credible intervals
