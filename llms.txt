@@ -10,6 +10,7 @@
 - [Release notes](https://maucejo.github.io/SourceEstimation.jl/reference/release-notes.html): Changes between the versions of SourceEstimation.jl.
 - [Algorithms](https://maucejo.github.io/SourceEstimation.jl/theory/algorithms.html): Iteratively reweighted algorithm, resolution strategies and linear solvers of SourceEstimation.jl.
 - [Bayesian regularization](https://maucejo.github.io/SourceEstimation.jl/theory/bayesian.html): Hierarchical Bayesian model, optimal Bayesian regularization, relevance vector regression and full Bayesian inference.
+- [Data preparation](https://maucejo.github.io/SourceEstimation.jl/theory/data-preparation.html): Convolution matrices of space–time problems from impulse responses or state-space models, and noise variance at a given signal-to-noise ratio.
 - [Linear inverse problems](https://maucejo.github.io/SourceEstimation.jl/theory/inverse-problems.html): Forward models of source identification problems and why their inversion is ill-posed.
 - [Performance indicators](https://maucejo.github.io/SourceEstimation.jl/theory/performance.html): Trueness, precision and accuracy of a reconstruction, and comparison of several methods.
 - [Bibliography](https://maucejo.github.io/SourceEstimation.jl/theory/references.html): Bibliography of the methods implemented in SourceEstimation.jl.
