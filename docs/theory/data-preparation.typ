@@ -96,7 +96,7 @@ $ bold(H)_0 = bold(D), quad bold(H)_m = bold(C A)^(m-1) bold(B), quad m >= 1. $ 
 
 == Input at two consecutive time steps
 
-A first-order hold (FOH: input varying linearly over each time step) or a time integration scheme of the Newmark family (Newmark, HHT, generalized-α, …) gives a model in which the input enters at two consecutive time steps:
+A first-order hold (FOH: input varying linearly over each time step) or a time integration scheme of the Newmark family (Newmark, HHT, generalized-α, #sym.dots) gives a model in which the input enters at two consecutive time steps:
 
 $ bold(z)_(k+1) = bold(A z)_k + bold(B)_p bold(u)_(k+1) + bold(B)_m bold(u)_k, quad bold(y)_k = bold(C z)_k + bold(D u)_k. $ <eq-ss2>
 
