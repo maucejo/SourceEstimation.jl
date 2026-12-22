@@ -117,16 +117,16 @@ end
 """
     initial_solution(sys, R, init)
 
-Tikhonov initial solution `(Hᴴ H + α0 Lᴴ L)⁻¹ Hᴴ y`.
+Initial solution: Tikhonov solution `(Hᴴ H + α0 Lᴴ L)⁻¹ Hᴴ y`, or the given field.
 
 **Inputs**
 - `sys` - `DenseSystem` or `BlockSystem`: linear system of the whitened problem
 - `R` - `Regularization`: assembled regularization
-- `init` - `Real` or `ParameterChoice`: initial regularization parameter, or rule selecting it
+- `init` - `Real`, `ParameterChoice` or `AbstractMatrix`: initial regularization parameter, rule selecting it, or initial solution (`nu × ns`, see `starting_point`)
 
 **Outputs**
 - `U0` - `Matrix`: initial solution (`nu × ns`)
-- `α0` - `Real`: initial regularization parameter
+- `α0` - `Real` or `Nothing`: initial regularization parameter (`nothing` for a given field)
 """
 function initial_solution(sys, R::Regularization, init)
     c = sys.c
@@ -135,6 +135,11 @@ function initial_solution(sys, R::Regularization, init)
     U0 = weighted_solve!(Matrix{eltype(c)}(undef, c.nu, c.ns), sys, α0 .* W)
     return U0, α0
 end
+initial_solution(sys, R::Regularization, U0::AbstractMatrix) = (U0, nothing)
+
+# Keyword `init` of the IR, MAP and element-wise algorithms: a solution given by the user has been checked and reduced to its field `u` by `solve` (`resolve_init`, solvers/strategy.jl); it is converted to the layout and element type of the cache. Rules and values are unchanged.
+starting_point(init, c) = init
+starting_point(U::AbstractMatrix, c) = Matrix{eltype(c)}(reshape(U, c.nu, c.ns))
 
 default_init(f::Additive) = f.λ
 default_init(::Additive{<:RegularizationTerm,<:AbstractVector}) = LCurve()
@@ -176,7 +181,7 @@ IR resolution of the additive and multiplicative formulations, the whole problem
 """
 function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, ::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f))
     c, reg = setup(prob, f.prior, R)
-    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, init)
+    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, starting_point(init, c))
 end
 
 # Function barrier: the types of the cache (regime of the problem) and of the smoothing operator (identity, invertible or not) depend on the values of the data, the solver is compiled for the concrete types.
@@ -210,7 +215,7 @@ function fixed_point_hyperparameters(τnspec, c, reg, λ, U)
     return (τn = τn, τs = τs)
 end
 
-# Initial Tikhonov solution, then IR fixed point
+# Initial solution (Tikhonov, or given by the user), then IR fixed point
 function ir_fixed_point(f::Formulation, sys, reg, init; tol, maxiter)
     U0 = initial_solution(sys, reg, init)[1]
     ε = dampings(reg, apply(reg.L, U0))

@@ -106,3 +106,70 @@ end
     @test_throws ArgumentError solve(ps, Additive(Lq(1.0); λ = LCurve()))
     @test_throws ArgumentError solve(ps, Multiplicative(Lq(1.0)); init = GCV())
 end
+
+@testset "Starting from a solution (init::InverseSolution)" begin
+    Random.seed!(21)
+    ElementWise = SourceEstimation.ElementWise
+    quiet(f) = with_logger(f, NullLogger())
+    H = randn(20, 12)
+    u = zeros(12); u[[3, 8]] .= [1.0, -2.0]
+    y = H * u + 0.02 * randn(20)
+    prob = InverseProblem(H, y)
+    s0 = solve(prob, Multiplicative(Lq(2.0)))
+    # a converged solution is a fixed point of its own iterations (quadratic multiplicative: no damping)
+    s = solve(prob, Multiplicative(Lq(2.0)); init = s0)
+    @test s.iterations == 1
+    @test s.u ≈ s0.u rtol = 1e-6
+    for (f, alg) in ((Multiplicative(Lq(2.0)), IR()), (Multiplicative(Lq(1.0)), IR()), (Additive(Lq(1.0); λ = 0.1), IR()),
+                     (Bayesian(Lq(1.0); q = Fixed()), MAP()), (Bayesian(ARD()), ElementWise()))
+        start = copy(s0.u)
+        a = quiet(() -> solve(prob, f, alg; init = s0, precision = true))
+        @test norm(a.u - u) / norm(u) < 0.05
+        @test s0.u == start                                            # not modified
+        # the starting point is really used: one iteration from two different starts
+        s1 = solve(prob, Additive(Lq(2.0); λ = 50.0))
+        one(init) = quiet(() -> solve(prob, f, alg; init, maxiter = 1)).u
+        @test !(one(s0) ≈ one(s1))
+        # units of y and of H: equivariant result
+        c, d = 1e-4, 1e3                                               # y → c y, H → d H, u → (c / d) u
+        if !(f isa Additive)
+            p2 = InverseProblem(d * H, c * y)
+            b = quiet(() -> solve(p2, f, alg; init = solve(p2, Additive(Lq(2.0); λ = 0.1d^2))))
+            a = quiet(() -> solve(prob, f, alg; init = solve(prob, Additive(Lq(2.0); λ = 0.1))))
+            @test b.u .* (d / c) ≈ a.u rtol = 1e-6
+        end
+    end
+    # solution of another problem with the same unknowns
+    @test norm(solve(prob, Bayesian(Lq(1.0); q = Fixed()); init = solve(InverseProblem(H[1:15, :], y[1:15]), Multiplicative(Lq(1.0)))).u - u) < 0.1
+    # frequency by frequency, as a whole and vectorized (Lc)
+    Hs = [randn(ComplexF64, 15, 8) for _ in 1:4]
+    U = zeros(ComplexF64, 8, 4); U[3, :] .= 1
+    Y = reduce(hcat, [Hs[j] * U[:, j] for j in 1:4]) + 0.01 * randn(ComplexF64, 15, 4)
+    pb = InverseProblem(Hs, Y)
+    sb = solve(pb, Multiplicative(Lpq(2, 1)))                          # joint solution: a single τn
+    for (f, alg) in ((Multiplicative(Lq(2.0)), IR()), (Bayesian(Lq(1.0); q = Fixed()), MAP()), (Bayesian(ARD()), ElementWise()))
+        a = quiet(() -> solve(pb, f, alg; init = sb))
+        for j in 1:4
+            sj = SourceEstimation.InverseSolution(sb.u[:, j], 1.0, (;), 0, true, Float64[], nothing, nothing)
+            @test a.u[:, j] ≈ quiet(() -> solve(InverseProblem(Hs[j], Y[:, j]), f, alg; init = sj)).u
+        end
+    end
+    Lc = diff_operator(4, 1)
+    for f in (Multiplicative(Lpq(2, 1)), Multiplicative(Lpq(2, 1; Lc)))
+        @test size(quiet(() -> solve(pb, f; init = sb)).u) == (8, 4)
+    end
+    # sparse operator, vectorized solution
+    ps = InverseProblem(blockdiag(sparse.(Hs)...), vec(Y))
+    for f in (Multiplicative(Lq(1.0)), Bayesian(Lq(1.0); q = Fixed()), Bayesian(ARD()))
+        @test norm(quiet(() -> solve(ps, f; init = sb)).u - vec(U)) / norm(U) < 0.05
+    end
+    # checks
+    zero_start = SourceEstimation.InverseSolution(zeros(12), 1.0, (;), 0, true, Float64[], nothing, nothing)
+    complex_start = SourceEstimation.InverseSolution(s0.u .+ 0im, 1.0, (;), 0, true, Float64[], nothing, nothing)
+    for f in (Multiplicative(Lq(1.0)), Bayesian(Lq(1.0)), Bayesian(ARD()))
+        @test_throws DimensionMismatch solve(prob, f; init = solve(InverseProblem(H[:, 1:5], y), Multiplicative(Lq(2.0))))
+        @test_throws ArgumentError solve(prob, f; init = zero_start)
+        @test_throws ArgumentError solve(prob, f; init = complex_start)
+        @test_throws ArgumentError solve(prob, f; init = Multiplicative(Lq(2.0)))
+    end
+end

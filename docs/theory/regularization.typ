@@ -176,7 +176,7 @@ $ alpha_g = norm(bold(y) - bold(H space.hair u))_2^2 / (cal(R)_g (bold(L)_g bold
 so that each region is regularized according to its own penalty, without having to tune several parameters by hand.
 
 #calepin.elements.callout(kind: "tip")[
-The multiplicative formulations require no parameter choice rule, but they still benefit from a good initial solution. By default, the IR algorithm starts from a Tikhonov solution whose parameter is given by the `init` keyword of `solve`.
+The multiplicative formulations require no parameter choice rule, but they still benefit from a good initial solution. By default, the IR algorithm starts from a Tikhonov solution whose parameter is given by the `init` keyword of `solve`; `init` can also be a solution already computed (`InverseSolution`), e.g. with another formulation.
 ]
 
 #bibliography("/refs.bib", title: [References], style: "ieee")

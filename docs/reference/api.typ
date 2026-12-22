@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.2.1). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.3.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
@@ -1218,7 +1218,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`). The quality of the initial solution influences the result of the non-convex problems (`q < 1`, Bayesian formulation): compare several starting points in case of doubt
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, `GCV()`, `BayesEstimator()`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 
 *Outputs*
 
@@ -1233,7 +1233,8 @@ sol = solve(prob, Multiplicative(Lq(1.0)))                         # default alg
 sol = solve(prob, Additive(Lq(2.0); λ = GCV()); R = σ² * I)        # known noise variance
 sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true) # with posterior precision
 sol = solve(prob, Multiplicative(Lq(1.0)); R = Rc)                 # full covariance of correlated channels
-sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference
+sol = solve(prob, Multiplicative(Lq(2.0)); init = sol)              # started from a solution already computed
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference, started from a solution
 ```
 
 ]

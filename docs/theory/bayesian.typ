@@ -108,7 +108,7 @@ Estimating $q_g$ lets the data decide between a sparse and a distributed reconst
 
 A fixed $b$ is not neutral: its dimension is that of $norm(bold(r))_2^2$ or $norm(bold(v)_g)_(q_g)^(q_g)$, so that it is negligible for some units of the data and dominant for others. The dimension of $tau_(s,g)$ also changes with $q_g$, which makes the update of the shape depend on the unit of $bold(u)$. The Bayesian problems are therefore solved in normalized units:
 
-$ bold(y) = s_y bold(y)', quad bold(u) = s_u bold(u)', quad bold(H) = s_y / s_u bold(H)', $
+$ bold(y) = s_y space.thin bold(y)', quad bold(u) = s_u space.thin bold(u)', quad bold(H) = s_y / s_u space.thin bold(H)', $
 
 where $s_y$ is the root mean square of the (whitened) data and $s_u = s_y slash s_H$, $s_H$ being the root mean square of the norms of the columns of $bold(H)$. In these units, the mean power of the data is 1 and $b = 10^(-10)$. For $tau_n$, this stands for $b = 10^(-10) P$ in the original units, with $P = norm(bold(y))_2^2 slash N$ the mean power of the (whitened) data: $b$ only matters when the residual is of the order of $10^(-10)$ times the power of the data, i.e. for almost noiseless data, for which it keeps $tau_n$ finite. The results are given in the original units, with $tau_n = tau'_n slash s_y^2$ and $tau_(s,g) = tau'_(s,g) slash s_u^(q_g)$. Expressing the forces in N or kN, or the responses in m or µm, thus leads to the same reconstruction. When $bold(tau_s)$ is fixed by the user, the unit of $bold(u)$ is kept ($s_u = 1$). This applies to `MAP()`, to the relevance vector regression and to `Gibbs()`.
 
@@ -119,6 +119,14 @@ The joint posterior of $bold(u)$ and of the hyperparameters is not convex: it ha
 ```julia
 #| eval: false
 solve(prob, Bayesian(Lq(1.0)); init = GCV())
+```
+
+or a solution already computed, with any formulation, from which the alternating updates start directly:
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(2.0)))
+solve(prob, Bayesian(Lq(1.0)); init = sol)
 ```
 
 A start that is too regularized is the most harmful. If the initial $bold(u)$ is much too small, the update of $tau_(s,g)$ increases the regularization, which reduces $bold(u)$ further: the iterations end in the degenerate mode $bold(u) approx bold(0)$, $tau_(s,g) -> infinity$. The initial shapes $q_g$, given by the prior, play the same role when they are estimated. The algorithm can meet its stopping criterion in such a mode: `sol.converged` is then true and no warning is displayed. In practice:

@@ -27,7 +27,7 @@ Element-wise Bayesian regularization (Relevance Vector Regression): MAP of the h
   (`H̃ = R^{-1/2} H`)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations
-- `init` - `Nothing`, `Real` or `ParameterChoice`: initial Tikhonov parameter — by default `‖2 Hᴴ y‖∞` (per sample for a block-diagonal operator)
+- `init` - `Nothing`, `Real`, `ParameterChoice` or `AbstractMatrix`: initial Tikhonov parameter — by default `‖2 Hᴴ y‖∞` (per sample for a block-diagonal operator) —, or initial field `u` (the `InverseSolution` given to [`solve`](@ref))
 
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, element-wise regularization parameters `Λ = τ / τn` (layout of `L u`; MAP `½‖y - Hu‖²_R + ½ Σᵢ Λᵢ |vᵢ|²` for real data, `‖y - Hu‖²_R + Σᵢ Λᵢ |vᵢ|²` for complex data) in `sol.λ`, hyperparameters `(τn, τs)` in `sol.hyper` (`τs`: element-wise precisions), convergence information and, if requested, posterior precision
@@ -36,7 +36,7 @@ function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, ::ElementWis
     c, reg = setup(prob, f.prior, R)
     s = normalization(c, f.τs)
     return elementwise_solve(prob, normalize_cache(c, s), c, s, reg, noise_spec(f.τn, R),
-                             posterior_request(precision), tol, maxiter, normalized_parameter(init, s))
+                             posterior_request(precision), tol, maxiter, elementwise_init(starting_point(init, c), s))
 end
 
 # Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
@@ -46,9 +46,8 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
     N = ndata(c)
 
     sys = linear_system(c, reg.L)
-    U = Matrix{eltype(c)}(undef, c.nu, c.ns)
+    U = elementwise_start(init, sys, reg)
     Unew = similar(U)
-    weighted_solve!(U, sys, initial_weights(c, reg, initial_lambda(init, c, reg)))
     Vbuf = smoothing_buffer(reg.L, U)
     τs = zeros(real(eltype(c)), reg.nout, c.ns)
     D = similar(τs)
@@ -75,6 +74,14 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
     hyper = (τn = τn, τs = τs)
     return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post)
 end
+
+# Starting point in normalized units: parameter of the Tikhonov solution, or field given by the user
+elementwise_init(init, s) = normalized_parameter(init, s)
+elementwise_init(U::AbstractMatrix, s) = normalized_unknown(U, s)
+
+elementwise_start(U::AbstractMatrix, sys, reg) = U
+elementwise_start(init, sys, reg) =
+    weighted_solve!(Matrix{eltype(sys.c)}(undef, sys.c.nu, sys.c.ns), sys, initial_weights(sys.c, reg, initial_lambda(init, sys.c, reg)))
 
 # Initial Tikhonov parameter: ‖2 Hᴴ y‖∞ by default, a fixed value, or a parameter choice rule
 initial_lambda(::Nothing, c, reg) = lambda_max(c)

@@ -79,6 +79,7 @@ normalized_noise(τn::Real, s::Normalization) = τn * s.y^2
 # Parameter of ‖y - Hu‖² + λ ‖L u‖_q^q
 normalized_parameter(λ::Real, s::Normalization, q = 2) = λ * s.u^q / s.y^2
 normalized_parameter(rule, s::Normalization, q = 2) = rule               # parameter choice rule, default
+normalized_unknown(U, s::Normalization) = U ./ s.u
 
 # Normalized → original units
 physical_unknown(U, s::Normalization) = s.u .* U

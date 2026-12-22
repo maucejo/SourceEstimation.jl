@@ -45,7 +45,7 @@ Optimal Bayesian regularization: MAP of the hierarchical model, alternating the 
 - `maxiter` - `Integer`: maximum number of outer iterations
 - `inner_tol` - `Real`: tolerance of the IR algorithm (u-step)
 - `inner_maxiter` - `Integer`: maximum number of IR iterations
-- `init` - `Nothing`, `Real` or `ParameterChoice`: rule for the initial single-parameter solution — by default `LCurve()` (heuristic value for a sparse operator). A solution that is too regularized can lead to the degenerate mode `u ≈ 0`: compare several starting points
+- `init` - `Nothing`, `Real`, `ParameterChoice` or `AbstractMatrix`: rule for the initial single-parameter solution — by default `LCurve()` (heuristic value for a sparse operator) —, or initial field `u` (the `InverseSolution` given to [`solve`](@ref)), from which the alternate updates start directly. A solution that is too regularized can lead to the degenerate mode `u ≈ 0`: compare several starting points
 
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, regularization parameters `λ_g = τs_g/τn` of the MAP in `u` — `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data,`‖y - Hu‖²_R + Σ_g λ_g ‖L_g u_g‖_q^q` for complex data —, hyperparameters `(τn, τs, q)` in `sol.hyper`, convergence information and, if requested, posterior precision
@@ -55,7 +55,7 @@ function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, prec
     s = normalization(c, f.τs)
     cn = normalize_cache(c, s)                       # resolution in normalized units (`utils/scaling.jl`)
     return map_solve(prob, f, cn, c, s, reg, noise_spec(f.τn, R), posterior_request(precision),
-                     tol, maxiter, inner_tol, inner_maxiter, map_init(init, cn, reg, s))
+                     tol, maxiter, inner_tol, inner_maxiter, map_init(starting_point(init, c), cn, reg, s))
 end
 
 # Initial single-parameter solution, in normalized units: parameters of the Tikhonov solution and of the IR fixed point started from it. L-curve by default, heuristic value for sparse operators (no SVD available); the value given by the user is that of the original problem, whose conversion depends on the shape of each group.
@@ -66,24 +66,44 @@ function map_init(::Nothing, c::SparseCache, reg, s)
     return (λ, λ)
 end
 map_init(λ::Real, c, reg, s) = (normalized_parameter(λ, s), [normalized_parameter(λ, s, shape(t)) for t in reg.terms])
+map_init(U::AbstractMatrix, c, reg, s) = normalized_unknown(U, s)
+
+# Starting point of the alternate updates: `U`, weights `D`, damping `ε` of the groups and signal precisions `τs`.
+# Single-parameter problem: IR fixed point started from the Tikhonov solution, then most probable precisions given λ0.
+function map_start(init::Tuple, f, sys, reg, τnspec, q, tol, maxiter)
+    c = sys.c
+    F = field(eltype(c))
+    U0 = initial_solution(sys, reg, init[1])[1]
+    ε = dampings(reg, apply(reg.L, U0))
+    st = reweighting(sys, reg, Additive(f.prior, init[2]), U0, ε; tol, maxiter)
+    τn = initial_noise_precision(τnspec, sys, st.D, ndata(c))
+    τs = initial_signal_precision(f.τs, [group_parameter(st.λ, g) * misfit_factor(F) * τn / prior_factor(F, q[g]) for g in eachindex(q)], ngroups(reg))
+    return (; U = st.U, D = st.D, ε, τn, τs)
+end
+
+# Field given by the user: modes of the full conditionals of the precisions given `U` and the shapes of the prior, as for the Gibbs sampler
+function map_start(U::AbstractMatrix, f, sys, reg, τnspec, q, tol, maxiter)
+    c = sys.c
+    F = field(eltype(c))
+    V = apply(reg.L, U)
+    ε = dampings(reg, V)
+    τn = update_noise_precision(τnspec, F, ndata(c), residual_norm2!(sys, U))
+    τs = initial_signal_precision(f.τs, [signal_precision(F, view(V, reg.rows[g], :), q[g]) for g in eachindex(q)], ngroups(reg))
+    W = zeros(real(eltype(c)), reg.nout, c.ns)
+    reweight!(W, zeros(real(eltype(c)), ngroups(reg)), reg, V, ε)
+    D = scale_weights!(similar(W), W, u_step_parameters(F, τs, τn, q), reg)
+    return (; U, D, ε, τn, τs)
+end
 
 # Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
 function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inner_tol, inner_maxiter, init)
     τnspec = normalized_noise(τnspec0, s)
     F = field(eltype(c))
-    cn = misfit_factor(F)
     q = Float64[shape(t) for t in reg.terms]
     N = ndata(c)
 
     sys = linear_system(c, reg.L)
-    U0 = initial_solution(sys, reg, init[1])[1]
-    ε = dampings(reg, apply(reg.L, U0))
-    st = reweighting(sys, reg, Additive(f.prior, init[2]), U0, ε; tol = inner_tol, maxiter = inner_maxiter)
-    U, λ0, D = st.U, st.λ, st.D
-    τn0 = initial_noise_precision(τnspec, sys, D, N) # not reassigned: no boxing in the closure below
-    τs = initial_signal_precision(f.τs, [group_parameter(λ0, g) * cn * τn0 / prior_factor(F, q[g]) for g in eachindex(q)], ngroups(reg))
-    τn = τn0
-    λu = u_step_parameters(F, τs, τn, q)
+    U, D, ε, τn, τs = map_start(init, f, sys, reg, τnspec, q, inner_tol, inner_maxiter)
 
     Vbuf = smoothing_buffer(reg.L, U)
     history = sizehint!(Float64[], maxiter)

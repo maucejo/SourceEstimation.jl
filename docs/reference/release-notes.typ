@@ -9,6 +9,12 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= v0.3.0
+
+== Improvements
+
+- `solve`: the keyword `init` accepts a solution already computed (`InverseSolution`) for all the algorithms, `IR`, `MAP` and the relevance vector regression included, and not only for `Gibbs`.
+
 = v0.2.1
 
 == Corrections

@@ -74,7 +74,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`). The quality of the initial solution influences the result of the non-convex problems (`q < 1`, Bayesian formulation): compare several starting points in case of doubt
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, `GCV()`, `BayesEstimator()`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
@@ -86,7 +86,8 @@ sol = solve(prob, Multiplicative(Lq(1.0)))                         # default alg
 sol = solve(prob, Additive(Lq(2.0); λ = GCV()); R = σ² * I)        # known noise variance
 sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true) # with posterior precision
 sol = solve(prob, Multiplicative(Lq(1.0)); R = Rc)                 # full covariance of correlated channels
-sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference
+sol = solve(prob, Multiplicative(Lq(2.0)); init = sol)              # started from a solution already computed
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference, started from a solution
 ```
 """
 solve(prob::InverseProblem, f::Formulation; kwargs...) =
@@ -97,7 +98,7 @@ function solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...)
     s = strategy(prob, f)
     check_data(s, f, prob.y)
     check_request(alg, get(kwargs, :precision, false))
-    return warn_convergence(solve_strategy(s, prob, f, alg; kwargs...), f, alg)
+    return warn_convergence(solve_strategy(s, prob, f, alg; resolve_init(alg, s, prob, values(kwargs))...), f, alg)
 end
 
 # Checks of the arguments, once per call (before the threaded loop over the samples) -------------------
@@ -132,6 +133,32 @@ check_request(::Algorithm, precision) = nothing
 check_request(::Gibbs, precision) =
     precision === true && @warn "`precision = true` is not used by the Gibbs sampler (`sol.precision` is `nothing`): the posterior is given by the chains (`sol.posterior`, `posterior_covariance`, `posterior_std`, `credible_interval`)."
 
+# Keyword `init`: a solution given to the IR, MAP and element-wise algorithms is checked and replaced by its field `u` (`nu × ns` matrix), the only quantity they use. The Gibbs sampler also uses its noise precision (`gibbs_start`, solvers/gibbs.jl).
+resolve_init(alg, s, prob, kw::NamedTuple) =
+    haskey(kw, :init) ? merge(kw, (init = initial_field(alg, s, prob, kw.init),)) : kw
+
+initial_field(alg, s, prob, init) = init
+initial_field(alg::Union{IR,MAP,ElementWise}, s, prob, init) =
+    throw(ArgumentError("`init` of the algorithm `$(nameof(typeof(alg)))` must be a regularization parameter, a parameter choice rule or an InverseSolution, got $(typeof(init))"))
+initial_field(::Union{IR,MAP,ElementWise}, s, prob, init::Union{Nothing,Real,ParameterChoice}) = init
+function initial_field(::Union{IR,MAP,ElementWise}, s, prob, sol::InverseSolution)
+    nu, ns = unknown_size(prob)
+    length(sol.u) == nu * ns ||
+        throw(DimensionMismatch("initial solution of size $(size(sol.u)), expected $nu × $ns unknowns"))
+    eltype(sol.u) <: Real || eltype(prob.y) <: Complex || operator_eltype(prob.H) <: Complex ||
+        throw(ArgumentError("complex initial solution for a problem with real data"))
+    U = reshape(sol.u, nu, ns)
+    has_zero_start(s, U) &&
+        throw(ArgumentError("the initial solution is zero (or zero for some frequencies solved independently): the iterations cannot leave this point, give another starting point (`init`)"))
+    return U
+end
+
+operator_eltype(op::Union{DenseOperator,SparseOperator}) = eltype(op.H)
+operator_eltype(op::BlockDiagonalOperator) = eltype(first(op.blocks))
+
+has_zero_start(::Strategy, U) = all(iszero, U)
+has_zero_start(::PerSample, U) = any(u -> all(iszero, u), eachcol(U))
+
 # Convergence warning, once per call: iterative algorithms, and chains of the Gibbs sampler (`warn_chains`, solvers/gibbs.jl)
 function warn_convergence(sol, f, alg)
     sol.converged && return sol
@@ -156,9 +183,10 @@ gather_posteriors(::Posterior, sols) =
     ([s.precision for s in sols], SamplewisePosterior([s.posterior for s in sols]))
 gather_posteriors(::MCMCPosterior, sols) = (nothing, SamplewisePosterior([s.posterior for s in sols]))
 
-# Initialization of sample j: unchanged, except a solution of the whole problem (Gibbs sampler),
-# whose column j is taken (`sample_init(::InverseSolution, j)`, solvers/gibbs.jl)
+# Initialization of sample j: unchanged, except a solution of the whole problem, whose column j is taken
+# (field: `resolve_init`; Gibbs sampler: `sample_init(::InverseSolution, j)`, solvers/gibbs.jl)
 sample_init(init, j) = init
+sample_init(U::AbstractMatrix, j) = U[:, j:j]
 sample_keywords(kw::NamedTuple, j) = haskey(kw, :init) ? merge(kw, (init = sample_init(kw.init, j),)) : kw
 
 # Algorithm of each sample: the same, except the random number generator of the Gibbs sampler —
