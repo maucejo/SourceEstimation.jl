@@ -84,14 +84,14 @@ The rate $b$ is given in #link(<normalized-units>)[normalized units]. The hyperp
 
 = Optimal Bayesian regularization <hyperparameter-updates>
 
-The default algorithm, `MAP()`, maximizes the joint posterior by alternating closed-form updates of the hyperparameters and an IR step on $u$ @Aucejo2019a. The maximum is taken with respect to $log tau_n$ and $log tau_(s,g)$ (see the note #link(<hyperpriors>)[above]). With $M_g$ components in group $g$ and the hyperpriors $cal(G)(a, b)$, $a -> 0$, the updates read, for real data,
+The default algorithm, `MAP()`, maximizes the joint posterior by alternating closed-form updates of the hyperparameters and an IR step on $u$ @Aucejo2019a. The maximum is taken with respect to $log tau_n$ and $log tau_(s,g)$ (see the note #link(<hyperpriors>)[above]). With $M_g$ components in group $g$ and the hyperpriors $cal(G)(a, b)$, $a -> 0$, the updates read, for real data:
 
 $
 tau_n = (N + 2a) / (norm(r)_2^2 + 2b), quad
 tau_(s,g) = (M_g + q_g a) / (norm(bold(v)_g)_(q_g)^(q_g) + q_g b),
 $
 
-and for complex data
+and for complex data:
 
 $
 tau_n = (N + a) / (norm(r)_2^2 + b), quad
@@ -106,7 +106,7 @@ Estimating $q_g$ lets the data decide between a sparse and a distributed reconst
 
 == Normalized units <normalized-units>
 
-A fixed $b$ is not neutral: its dimension is that of $norm(bold(r))_2^2$ or $norm(bold(v)_g)_(q_g)^(q_g)$, so that it is negligible for some units of the data and dominant for others. The dimension of $tau_(s,g)$ also changes with $q_g$, which makes the update of the shape depend on the unit of $bold(u)$. The Bayesian problems are therefore solved in normalized units
+A fixed $b$ is not neutral: its dimension is that of $norm(bold(r))_2^2$ or $norm(bold(v)_g)_(q_g)^(q_g)$, so that it is negligible for some units of the data and dominant for others. The dimension of $tau_(s,g)$ also changes with $q_g$, which makes the update of the shape depend on the unit of $bold(u)$. The Bayesian problems are therefore solved in normalized units:
 
 $ bold(y) = s_y bold(y)', quad bold(u) = s_u bold(u)', quad bold(H) = s_y / s_u bold(H)', $
 

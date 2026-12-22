@@ -73,7 +73,7 @@ Without `Lc`, the block-diagonal structure is always exploited and the frequenci
 The regime of the problem is a type parameter of the solver cache, and the method is selected by dispatch:
 
 #table(
-  columns: (auto, auto, 1fr, auto),
+  columns: (auto,)*4,
   align: left,
   table.header([*Regime*], [*$bold(L)$*], [*Method*], [*System size*]),
   [$n_y >= n_u$], [any], [normal equations @eq-ir], [$n_u$],
