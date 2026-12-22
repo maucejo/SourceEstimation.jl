@@ -1233,7 +1233,7 @@ sol = solve(prob, Multiplicative(Lq(1.0)))                         # default alg
 sol = solve(prob, Additive(Lq(2.0); λ = GCV()); R = σ² * I)        # known noise variance
 sol = solve(prob, Bayesian(Lq(1.0)); R = σ² * I, precision = true) # with posterior precision
 sol = solve(prob, Multiplicative(Lq(1.0)); R = Rc)                 # full covariance of correlated channels
-sol = solve(prob, Multiplicative(Lq(2.0)); init = sol)              # started from a solution already computed
+sol = solve(prob, Multiplicative(Lq(2.0)); init = sol)             # started from a solution already computed
 sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesian inference, started from a solution
 ```
 
