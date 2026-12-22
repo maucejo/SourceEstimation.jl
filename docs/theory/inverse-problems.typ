@@ -16,7 +16,7 @@ This page introduces the class of problems addressed by `SourceEstimation.jl` an
 Depending on the problem, the data and the unknowns are *real* (time domain, static or real modal problems) or *complex* (frequency domain). `SourceEstimation.jl` handles both with the same code: the field is deduced from the element types of `H` and `y` (`Float64` or `ComplexF64`), and the formulas that depend on it, essentially the probability distributions of the #link("bayesian.html")[Bayesian model], are selected by dispatch. All the pages of this section use the following conventions, valid in both cases.
 
 #table(
-  columns: (auto, 1fr, 1fr),
+  columns: (auto,)*3,
   align: left,
   table.header([*Notation*], [*Real data*], [*Complex data*]),
   [$bb(K)$], [$bb(R)$], [$bb(C)$],
