@@ -151,11 +151,15 @@ lo, up = credible_interval(sol)
 A Gibbs sampler draws each parameter in turn from its *full conditional* distribution, i.e. its distribution given the current values of all the others. Thanks to the Gamma hyperpriors, which are conjugate to the generalized Gaussian and normal distributions, the full conditionals of the precisions are Gamma distributions. With the notations of the #link(<hyperparameter-updates>)[MAP updates] ($k = 1$, $phi_g = 1 slash q_g$, $c = 1 slash 2$, $nu = N slash 2$ for real data; $k = 2$, $phi_g = c = 1$, $nu = N$ for complex data), one iteration reads:
 
 + for each group, draw the shape $q_g$ from $p(q_g | bold(u), tau_(s,g)) prop p(bold(v)_g | tau_(s,g), q_g) space.hair p(q_g)$, whose negative logarithm is the objective of the MAP update of $q_g$;
-+ for each group, draw $tau_(s,g) tilde cal(G)(a + k M_g slash q_g, space b + phi_g norm(bold(v)_g)_(q_g)^(q_g))$;
-+ draw $tau_n tilde cal(G)(a + nu, space b + c norm(bold(y) - bold(H u))_2^2)$;
++ for each group, draw $tau_(s,g) tilde cal(G)(a_0 + k M_g slash q_g, space b + phi_g norm(bold(v)_g)_(q_g)^(q_g))$, with $a_0 -> 0$;
++ draw $tau_n tilde cal(G)(a_0 + nu, space b + c norm(bold(y) - bold(H u))_2^2)$;
 + draw $bold(u)$ from $p(bold(u) | bold(y), tau_n, bold(tau_s), bold(q))$.
 
-The modes of the Gamma distributions of steps 2 and 3 are the MAP updates. Hyperparameters fixed in `Bayesian` are not drawn: with `q = Fixed()`, the sampler is that of the *extended* formulation of Ref.~@Aucejo2018c, and with fixed $tau_n$ and $bold(tau_s)$ that of its *standard* formulation.
+The hyperpriors of the precisions are $p(tau_(s,g)) prop 1 slash tau_(s,g)$ and $p(tau_n) prop 1 slash tau_n$ (Jeffreys), i.e. $a_0 -> 0$, whereas Ref.~@Aucejo2018c uses $a = 1$ (flat hyperpriors). Expressing $bold(u)$ in another unit multiplies $tau_(s,g)$ by a factor $s^(q_g)$: with a flat hyperprior, the prior of $q_g$ is multiplied by this factor, so that the estimated shapes depend on the unit. With $1 slash tau_(s,g)$, they do not. The unit of the data has no such effect on $tau_n$, whose exponent does not depend on the shapes.
+
+The counterpart is that the posterior of a shape can have two modes, one sparse and one distributed ($q_g$ close to 2), when the data do not exclude either: the exact sampler described below then moves slowly between them, which $hat(R)$ reveals. When the sources of a group are known to be sparse, exclude the second mode with `shape_bounds = (0.05, 1.0)`.
+
+The MAP updates are the modes of the Gamma distributions of steps 2 and 3 with respect to $log tau_(s,g)$ and $log tau_n$: both algorithms rely on the same posterior. Hyperparameters fixed in `Bayesian` are not drawn: with `q = Fixed()`, the sampler is that of the *extended* formulation of Ref.~@Aucejo2018c, and with fixed $tau_n$ and $bold(tau_s)$ that of its *standard* formulation.
 
 / Shape parameters: the full conditional of $q_g$ is not a standard distribution. It is sampled by a Hamiltonian Monte Carlo (HMC) update @Neal2011: $q_g$ is the position of a particle of potential energy $U(q_g) = -log p(q_g | dots)$ and Gaussian momentum $p$, the Hamiltonian dynamics is integrated by the leapfrog scheme (`leapfrog` steps, gradient of $U$ in closed form, Eq.~(B.4) of Ref.~@Aucejo2018c), and the end point is accepted with probability $min(1, e^(-Delta H))$. The gradient drives the particle towards the high-probability region, which avoids the random walk of a Metropolis–Hastings update. The truncation of the hyperprior to `shape_bounds` is handled by reflecting the trajectory on the bounds. The step size is adapted during the burn-in towards an acceptance probability of 0.65.
 
@@ -166,7 +170,7 @@ The modes of the Gamma distributions of steps 2 and 3 are the MAP updates. Hyper
 #calepin.elements.callout(kind: "warning")[
 With estimated shapes, this approximation can make the shapes collapse on ill-posed problems. Where the mode $bold(mu)$ is close to zero, the IR weights $(q_g slash 2) space.thin max(epsilon, |v_i|)^(q_g - 2)$ are very large, so that the draws of $bold(u)$ are almost zero there. Many near-zero components then favour a smaller shape at the next draw of $q_g$, which makes the mode even sparser.
 
-On the beam of the #link("../tutorials/uncertainty.html")[uncertainty tutorial], the shape of the distributed region falls from 2 to about 0.3 whatever the starting point, while the sampler of the extended formulation (`q = Fixed()`) gives consistent credible intervals.
+On the beam of the #link("../tutorials/uncertainty.html")[uncertainty tutorial], the shape of the distributed region falls from 2 to well below 1 whatever the starting point, while the sampler of the extended formulation (`q = Fixed()`) gives consistent credible intervals.
 
 Correcting the approximation by a Metropolis–Hastings step, with the Gaussian distribution as independence proposal, does not help: in this dimension, the proposals are almost never accepted. The same mechanism makes the chain keep the support of its starting point: chains started from different reconstructions can sample different distributions, each of them passing the Geweke test (see the #link("../tutorials/full-bayesian.html#starting-the-chain")[full Bayesian inference tutorial]). Check the chains of the shapes (`sol.posterior.q`), and keep several chains, whose $hat(R)$ reveals this dependence (see #link("#initialization-output-and-convergence")[below]), before trusting a complete inference.
 ]

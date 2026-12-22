@@ -152,17 +152,18 @@ end
 # Full conditionals of the precisions (Gamma laws, Eqs. (20)–(21) of MSSP 2018) ---------------
 #
 # Bayesian model of `bayes.jl`: prior of group g ∝ τs^{kM/q} exp(-φ τs ‖v‖_q^q), likelihood
-# ∝ τn^ν exp(-c τn ‖r‖²), Gamma(a, b) hyperpriors. The full conditionals are
-#     τs_g | v, q ~ Gamma(a + k M / q, b + φ ‖v‖_q^q)
-#     τn   | r    ~ Gamma(a + ν, b + c ‖r‖²)
-# whose modes are `signal_precision` and `noise_precision`.
+# ∝ τn^ν exp(-c τn ‖r‖²), hyperpriors Gamma(a₀, b) on
+# τs_g and τn, a₀ → 0 (`HYPER_A0`). The full conditionals are
+#     τs_g | v, q ~ Gamma(a₀ + k M / q, b + φ ‖v‖_q^q)
+#     τn   | r    ~ Gamma(a₀ + ν, b + c ‖r‖²)
+# whose modes, w.r.t. log τs_g and log τn, are `signal_precision` and `noise_precision`.
 
 draw_signal_precision(rng, F::Field, v, q) =
-    rand_gamma(rng, HYPER_A + prior_dimension(F) * length(v) / q,
+    rand_gamma(rng, HYPER_A0 + prior_dimension(F) * length(v) / q,
                HYPER_B + prior_factor(F, q) * sum(x -> abs(x)^q, v))
 
 draw_noise_precision(rng, F::Field, N, r2) =
-    rand_gamma(rng, HYPER_A + noise_exponent(F, N), HYPER_B + misfit_factor(F) * r2)
+    rand_gamma(rng, HYPER_A0 + noise_exponent(F, N), HYPER_B + misfit_factor(F) * r2)
 
 # Shape parameters: constrained HMC (Section 3.2, Appendix B) ----------------------------------
 
@@ -203,13 +204,13 @@ end
 """
     collapsed_shape_objective(F, q, logabs, M)
 
-Negative logarithm (up to a constant) of the full conditional of the shape parameter of a group with the signal precision integrated out. With the prior `p(v | τ, q) = [k-dimensional normalization]^M τ^(kM/q) exp(-φ τ S)`, `S = Σ|vᵢ|^q`, and the hyperprior `τ ~ Gamma(a, b)`,
+Negative logarithm (up to a constant) of the full conditional of the shape parameter of a group with the signal precision integrated out. With the prior `p(v | τ, q) = [k-dimensional normalization]^M τ^(kM/q) exp(-φ τ S)`, `S = Σ|vᵢ|^q`, and the hyperprior `τ ~ Gamma(a₀, b)`, `a₀ → 0`,
 
-    ∫ τ^(kM/q + a - 1) exp(-(b + φ S) τ) dτ = Γ(a + kM/q) / (b + φ S)^(a + kM/q),
+    ∫ τ^(kM/q + a₀ - 1) exp(-(b + φ S) τ) dτ = Γ(a₀ + kM/q) / (b + φ S)^(a₀ + kM/q),
 
 so that, with the terms of [`shape_objective`](@ref) that do not depend on `τ`,
 
-    J(q) = M log Γ(k/q) - (kM/q) log φ - (a + M - 1) log q + b_q q - log Γ(a + kM/q) + (a + kM/q) log(b + φ S)
+    J(q) = M log Γ(k/q) - (kM/q) log φ - (a + M - 1) log q + b_q q - log Γ(a₀ + kM/q) + (a₀ + kM/q) log(b + φ S)
 
 **Inputs**
 - `F` - `Field`: `RealField()` or `ComplexField()`
@@ -223,7 +224,7 @@ so that, with the terms of [`shape_objective`](@ref) that do not depend on `τ`,
 function collapsed_shape_objective(F::Field, q, logabs, M)
     k, φ = prior_dimension(F), prior_factor(F, q)
     S = sum(x -> exp(q * x), logabs; init = 0.0)
-    α = HYPER_A + k * M / q
+    α = HYPER_A0 + k * M / q
     return M * loggamma(k / q) - (k * M / q) * log(φ) - (HYPER_A + M - 1) * log(q) + HYPER_BQ * q -
            loggamma(α) + α * log(HYPER_B + φ * S)
 end
@@ -231,7 +232,7 @@ end
 """
     collapsed_shape_gradient(F, q, logabs, M)
 
-Derivative with respect to `q` of [`collapsed_shape_objective`](@ref): with `α = a + kM/q`, `β = b + φS`, `S' = Σ|vᵢ|^q log|vᵢ|`,
+Derivative with respect to `q` of [`collapsed_shape_objective`](@ref): with `α = a₀ + kM/q`, `β = b + φS`, `S' = Σ|vᵢ|^q log|vᵢ|`,
 
     -kM ψ(k/q)/q² + (kM/q²) log φ - (kM/q) φ'/φ - (a + M - 1)/q + b_q + (kM/q²) ψ(α) - (kM/q²) log β + α (φ' S + φ S')/β
 
@@ -248,7 +249,7 @@ function collapsed_shape_gradient(F::Field, q, logabs, M)
     k, φ, dφ = prior_dimension(F), prior_factor(F, q), prior_factor_derivative(F, q)
     S = sum(x -> exp(q * x), logabs; init = 0.0)
     dS = sum(x -> x * exp(q * x), logabs; init = 0.0)
-    α, β = HYPER_A + k * M / q, HYPER_B + φ * S
+    α, β = HYPER_A0 + k * M / q, HYPER_B + φ * S
     return -k * M * digamma(k / q) / q^2 + (k * M / q^2) * log(φ) - (k * M / q) * dφ / φ -
            (HYPER_A + M - 1) / q + HYPER_BQ + (k * M / q^2) * digamma(α) - (k * M / q^2) * log(β) +
            α * (dφ * S + φ * dS) / β
@@ -271,8 +272,8 @@ ShapeSampler(nsteps) = ShapeSampler(NaN, nsteps, 0, 0)
 # momentum reversed, which keeps the leapfrog map volume-preserving and reversible.
 function reflect(q, p, (lb, ub))
     lb <= q <= ub && return q, p
-    isfinite(q) || return q, oftype(p, NaN)       # diverging trajectory
     w = ub - lb
+    abs(q - lb) < 1e6 * w || return oftype(q, lb), oftype(p, NaN)   # diverging trajectory (or NaN): rejected
     n = fld(q - lb, w)                            # number of walls crossed (signed)
     t = (q - lb) - n * w                          # position in [0, w)
     return isodd(n) ? (ub - t, -p) : (lb + t, p)

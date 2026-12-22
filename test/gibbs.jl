@@ -27,6 +27,10 @@
     end
 
     # reflection on the bounds of the truncated hyperprior
+    for x in (1e17, -3e20, Inf, NaN)                                    # diverging trajectory: rejected, within the bounds
+        xr, pr = SE.reflect(x, 1.0, (0.05, 2.0))
+        @test xr == 0.05 && isnan(pr)
+    end
     @test all(SE.reflect(2.5, 1.0, (0.0, 2.0)) .≈ (1.5, -1.0))
     @test all(SE.reflect(-0.3, 1.0, (0.0, 2.0)) .≈ (0.3, -1.0))
     @test all(SE.reflect(4.7, 1.0, (0.0, 2.0)) .≈ (0.7, 1.0))
@@ -355,7 +359,8 @@
     sm = @test_logs (:warn, r"R̂ > 1.01") match_mode = :any solve(pb, Bayesian(Lq(1.0)), Gibbs(nsamples = 2000, burnin = 1000, rng = Xoshiro(1)))
     @test !sm.converged && sm.hyper.rhat_q[1] > 1.1
     # (the exact chains agree, but q and τs mix slowly near the lower bound: R̂ ≈ 1.01–1.03 for 20000 iterations)
-    sx = solve(pb, Bayesian(Lq(1.0)), Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 5000, thin = 8, rng = Xoshiro(1)))
+    # (shapes bounded to 1, sparse source: on (0.05, 2), the posterior of q has a second mode near 2, rarely visited)
+    sx = solve(pb, Bayesian(Lq(1.0); shape_bounds = (0.05, 1.0)), Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 5000, thin = 8, rng = Xoshiro(1)))
     @test sx.hyper.rhat_τn < 1.01 && sx.hyper.rhat_q[1] < 1.05 && sx.hyper.rhat_q[1] < sm.hyper.rhat_q[1] - 0.05
     @test_logs (:warn, r"of 3 samples") solve(pf, Bayesian(Lq(1.0)), Gibbs(nsamples = 100, burnin = 50, rng = Xoshiro(7)); init = ℓ1)
     @test_logs solve(pb, Bayesian(Lq(2.0); τn = 1.0, τs = 1.0, q = Fixed()), Gibbs(nsamples = 100, burnin = 10, rng = Xoshiro(1)))   # nothing sampled but u: no warning

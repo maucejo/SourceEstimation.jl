@@ -43,6 +43,9 @@ const HYPER_A = 1.0
 const HYPER_B = 1e-18      # precision parameters
 const HYPER_BQ = 1e-4      # shape parameters
 
+# Precisions τs_g and τn of the Gibbs sampler: a → 0, i.e. p(τ) ∝ 1/τ (Jeffreys) instead of the flat hyperprior (a = 1) of MSSP 2018. A change of unit u → s u turns τs into s^(-q) τs: a flat hyperprior then multiplies the prior of q by a factor s^(±q), whereas dτs/τs is invariant, so that the draws of the shapes do not depend on the unit of u. The exponent of τn does not depend on q: its hyperprior is only chosen for consistency, the updates of the MAP (a = 1) maximizing the same posterior w.r.t. log τs and log τn.
+const HYPER_A0 = 0.0
+
 shape(t::Lq) = t.q
 shape(t::NormTerm) =
     throw(ArgumentError("the Bayesian formulation requires Lq terms (generalized Gaussian priors), got $(typeof(t))"))

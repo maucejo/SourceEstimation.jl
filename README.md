@@ -1,7 +1,7 @@
 # SourceEstimation.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/SourceEstimation.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-0.2.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-0.2.1-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 

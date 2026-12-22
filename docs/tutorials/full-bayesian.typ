@@ -122,7 +122,7 @@ h = sol.hyper
 @printf "acceptance rate of q: %.2f\n" only(h.acceptance_q)
 ```
 
-The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. 5000 draws leave only one or two hundred effectively independent ones: enough for the medians, a little short for the 95 % intervals of $tau_s$ and $q$. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
+The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. Here, 5000 draws leave fewer than 100 effectively independent ones, and `solve` warns: the medians are usable, but longer chains are needed for reliable intervals on $tau_s$ and $q$. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
 
 = Credible intervals
 
@@ -212,7 +212,7 @@ end
 print(join(lines, "\n"))
 ```
 
-The shape of the distributed region falls from 2 to about 0.3 and the reconstruction is lost, whereas the extended formulation (`q = Fixed()`) works.
+The shape of the distributed region falls from 2 to between 0.2 and 0.35 depending on the chain, and the reconstruction is lost, whereas the extended formulation (`q = Fixed()`) works.
 
 = Starting the chain
 
@@ -274,11 +274,11 @@ $hat(R)$ does not make the chains converge: it tells when their draws should not
 
 The dependence on the starting point and the collapse of the shapes both come from the Gaussian approximation of the full conditional of $bold(u)$. The option `u_step = ScaleMixture()` of `Gibbs` avoids it: the generalized Gaussian prior is written as a mixture of Gaussian distributions, with one latent precision per component of $bold(L) bold(u)$, drawn at each iteration. Given these precisions, the full conditional of $bold(u)$ is exactly Gaussian, so that the chain samples the exact posterior (see the #link("../theory/bayesian.html#exact-draws-of-the-sources-scale-mixture")[theory page]). It requires shapes $0 < q_g <= 2$, which is the default range of `shape_bounds`. Each iteration costs one linear solve instead of an IR loop.
 
-Let us run the three starting points again, as the three chains of one solve, with exact draws. Near the lower bound of `shape_bounds`, where the posterior of the shape of these point forces concentrates, the shape mixes more slowly than the noise precision: the chains are longer, 10000 iterations after a burn-in of 5000 (2500 with the default starting points below), of which one in four is kept.
+Let us run the three starting points again, as the three chains of one solve, with exact draws. Near the lower bound of `shape_bounds`, where the posterior of the shape of these point forces concentrates, the shape mixes more slowly than the noise precision: the chains are longer, 20000 iterations after a burn-in of 5000 (2500 with the default starting points below), of which one in eight is kept.
 
 ```julia
-algx = Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 2500, thin = 4, rng = Xoshiro(1))
-sx3 = solve(prob, Bayesian(Lq(1.0)), Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 5000, thin = 4, nchains = 3, rng = Xoshiro(1)); init = last.(starts))
+algx = Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 2500, thin = 8, rng = Xoshiro(1))
+sx3 = solve(prob, Bayesian(Lq(1.0)), Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 5000, thin = 8, nchains = 3, rng = Xoshiro(1)); init = last.(starts))
 chains_exact = [name => view(sx3.posterior.q, 1, (k - 1) * 2500 + 1:k * 2500) for (k, (name, _)) in enumerate(starts)];
 ```
 
@@ -306,7 +306,7 @@ push!(lines, @sprintf("pooled chains: error %.1f %%, R̂ τn = %.3f, τs = %.3f,
 print(join(lines, "\n"))
 ```
 
-The three chains now explore the same region of shapes, whatever their starting point, and $hat(R)$ confirms their agreement: the Tikhonov start no longer biases the result. The same holds with the default dispersed starting points:
+The three chains now explore the same region of shapes, whatever their starting point, and the $hat(R)$ of $q$ confirms their agreement: the Tikhonov start no longer biases the result. The signal precision $tau_s$ mixes more slowly: its $hat(R)$ can remain slightly above 1.01, in which case `solve` warns. The same holds with the default dispersed starting points:
 
 ```julia
 sx = solve(prob, Bayesian(Lq(1.0)), algx)

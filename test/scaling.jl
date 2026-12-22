@@ -74,3 +74,14 @@ end
     @test s.hyper.τn == 4 && s.hyper.τs == [1e5]
     @test s.precision ≈ 4H'H + 1e5I
 end
+
+@testset "Shapes of the Gibbs sampler independent of the unit of the unknown" begin
+    # full conditional of q, τs integrated out: a change of unit only adds a constant to its logarithm
+    IP = SourceEstimation
+    la = log.(abs.(randn(Xoshiro(4), 20)))
+    J(F, q, a) = IP.collapsed_shape_objective(F, q, la .+ log(a), 20)
+    for F in (IP.RealField(), IP.ComplexField()), a in (1e-3, 1e3)
+        Δ = [J(F, q, a) - J(F, q, 1) for q in (0.1, 0.5, 1.0, 2.0)]
+        @test all(≈(Δ[1]; rtol = 1e-8), Δ)
+    end
+end

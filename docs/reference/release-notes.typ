@@ -9,6 +9,13 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= v0.2.1
+
+== Corrections
+
+- `Gibbs` with `Lq` priors: the hyperpriors of the precisions are $p(tau_s) prop 1 slash tau_s$ and $p(tau_n) prop 1 slash tau_n$ instead of flat ones, so that the estimated shapes no longer depend on the unit of the unknown. In version 0.2.0, the flat hyperprior in normalized units favored small shapes, which degraded the reconstruction of distributed sources (see the #link("../theory/bayesian.html#hybrid-gibbs-sampler")[theory page]). The draws change; the MAP does not.
+- `Gibbs`: a diverging trajectory of the shape update is rejected; it could stop the sampler with a `DomainError`.
+
 = v0.2.0
 
 This version corrects two rules for the choice of the regularization parameter. The results obtained with the default options change.
