@@ -65,11 +65,11 @@ end
     @test fx ≈ 1
     @test SourceEstimation.grid_minimize(x -> (x - 0.3)^2 + 1, range(-2, 3; length = 11)) ≈ 0.3 atol = 1e-7
     sp = SourceEstimation.spectrum(c, Lid, W)
-    t = sort(log.(SourceEstimation.lambda_grid(sp.γ)))
+    t = sort(log10.(SourceEstimation.lambda_grid(sp.γ)))
     for rule in (LCurve(), GCV(), BayesEstimator())
         J = SourceEstimation.criterion(rule, sp, length(y))
         λ = SourceEstimation.select_parameter(rule, sp, length(y))
-        @test J(log(λ)) <= minimum(J.(t))
+        @test J(log10(λ)) <= minimum(J.(t))
     end
     s = solve(InverseProblem(H, y), Additive(Lq(2.0); λ = BayesEstimator()))
     @test s.λ > 0 && s.converged

@@ -32,7 +32,7 @@ select_parameter(λ::Real, c, ::SmoothingOperator, ::AbstractMatrix{<:Real}) = f
 function lambda_grid(γ; npoints = 200)
     smax = maximum(γ)
     smin = max(minimum(γ), smax * 16eps())
-    return exp.(range(2log(smax), 2log(smin); length = npoints))
+    return exp10.(range(2log10(smax), 2log10(smin); length = npoints))
 end
 
 filter_factors(γ, λ) = @. γ^2 / (γ^2 + λ)
@@ -40,7 +40,7 @@ filter_factors(γ, λ) = @. γ^2 / (γ^2 + λ)
 """
     select_parameter(rule, s::NamedTuple, m)
 
-Minimization of the criterion of `rule` w.r.t. `t = log λ`: grid search on `lambda_grid`, then refinement by Brent's method ([`grid_minimize`](@ref)).
+Minimization of the criterion of `rule` w.r.t. `t = log₁₀ λ`: grid search on `lambda_grid`, then refinement by Brent's method ([`grid_minimize`](@ref)).
 
 **Inputs**
 - `rule` - `LCurve`, `GCV` or `BayesEstimator`: parameter choice rule
@@ -52,8 +52,8 @@ Minimization of the criterion of `rule` w.r.t. `t = log λ`: grid search on `lam
 """
 function select_parameter(rule::ParameterChoice, s::NamedTuple, m)
     J = criterion(rule, s, m)
-    t = sort(log.(lambda_grid(s.γ)))
-    return exp(grid_minimize(J, t))
+    t = sort(log10.(lambda_grid(s.γ)))
+    return exp10(grid_minimize(J, t))
 end
 
 """
@@ -67,11 +67,11 @@ Criterion minimized by a parameter choice rule (`-κ` for the L-curve).
 - `m` - `Integer`: number of data
 
 **Outputs**
-- `J` - `Function`: criterion as a function of `t = log λ`
+- `J` - `Function`: criterion as a function of `t = log₁₀ λ`
 """
-criterion(::LCurve, s, m) = t -> -lcurve_curvature(s, exp(t))
-criterion(::GCV, s, m) = t -> gcv_functional(s, exp(t), m)
-criterion(::BayesEstimator, s, m) = t -> bayes_functional(s, exp(t), m)
+criterion(::LCurve, s, m) = t -> -lcurve_curvature(s, exp10(t))
+criterion(::GCV, s, m) = t -> gcv_functional(s, exp10(t), m)
+criterion(::BayesEstimator, s, m) = t -> bayes_functional(s, exp10(t), m)
 
 """
     lcurve_curvature(s, λ)
