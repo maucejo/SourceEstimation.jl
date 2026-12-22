@@ -43,5 +43,7 @@ symbols by `_lib/make_api.jl`: do not edit it by hand. `build.sh` regenerates it
 build; when building with `calepin compile .` directly, run
 `julia --project=. _lib/make_api.jl` first after changing a docstring.
 
-Chunk results are cached: only modified pages are re-executed. Each page starts its own kernel
+Chunk results are cached: only modified pages are re-executed, except when `Manifest.toml` has
+changed since the last build (new package versions), in which case `build.sh` re-executes
+everything. Each page starts its own kernel
 in its directory and includes `_lib/setup.jl` in a hidden first chunk.
