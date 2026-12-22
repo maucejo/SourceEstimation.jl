@@ -159,7 +159,7 @@ $
 (and the update of $tau_n$ if estimated), where $k = 1$ for real and $k = 2$ for complex data and $bold(tau_s)$ is the vector of prior precisions. The precisions of the irrelevant components grow without bound, which drives them to zero: the prior is Gaussian component-wise, but the resulting estimate is sparse. The algorithm is initialized with $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$ @Kim2007.
 
 #calepin.elements.callout(kind: "note")[
-*Role of $b$: a floor on the variances.* With $a_i = 1$, the hyperprior carries no preference on $tau_(s i)$, and $b$ is only a numerical safeguard. Since $phi = k slash 2$, the update also reads
+*Role of $bold(b)$: a floor on the variances.* With $a_i = 1$, the hyperprior carries no preference on $tau_(s i)$, and $b$ is only a numerical safeguard. Since $phi = k slash 2$, the update also reads
 
 $ 1 / tau_(s i) = |v_i|^2 + b / phi. $
 
