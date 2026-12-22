@@ -9,6 +9,23 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= v0.2.0
+
+This version corrects two rules for the choice of the regularization parameter. The results obtained with the default options change.
+
+== Breaking changes
+
+- `LCurve`: the curvature had the wrong sign and a non-homogeneous denominator, so that the selected parameter was not the corner of the L-curve and depended on the units. The rule is the default of `Additive` and of the initialization of `Bayesian`: the reconstructions obtained with these defaults change (see the #link("../theory/regularization.html#parameter-choice")[theory page] for the formula). To keep a previous result, give the value of the parameter explicitly, `Additive(prior; λ = value)`.
+- `BayesEstimator`: the functional now includes all the data; it ignored those outside the range of $bold(H)$, so that the parameter selected for over-determined problems changes.
+- Bayesian problems are solved in normalized units: the reconstruction no longer depends on the units of the data and of the operator (see the #link("../theory/bayesian.html#normalized-units")[theory page], which also describes the influence of the starting point). The default starting point of `Bayesian(ARD())` is defined in these units; to start from a given value, use `init`.
+- `solve` throws an `ArgumentError` when the algorithm does not solve the formulation, and when the data are equal to zero with the `Multiplicative` and `Bayesian` formulations.
+
+== Improvements
+
+- `solve` displays a warning when an iterative algorithm stops before convergence, and when `precision = true` is requested with the `Gibbs` sampler, whose uncertainties come from the draws.
+- Smoothing along the samples (`Lc`) accepted for sparse operators.
+- Faster `Gibbs` sampler (factorizations reused between the steps) and faster assembly of the sparse problems.
+
 = v0.1.0
 
 #badges(

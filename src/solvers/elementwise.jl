@@ -34,11 +34,14 @@ Element-wise Bayesian regularization (Relevance Vector Regression): MAP of the h
 """
 function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, ::ElementWise; R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
     c, reg = setup(prob, f.prior, R)
-    return elementwise_solve(prob, c, reg, noise_spec(f.τn, R), posterior_request(precision), tol, maxiter, init)
+    s = normalization(c, f.τs)
+    return elementwise_solve(prob, normalize_cache(c, s), c, s, reg, noise_spec(f.τn, R),
+                             posterior_request(precision), tol, maxiter, normalized_parameter(init, s))
 end
 
-# Function barrier (see `ir_solve`)
-function elementwise_solve(prob, c, reg, τnspec, request, tol, maxiter, init)
+# Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
+function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter, init)
+    τnspec = normalized_noise(τnspec0, s)
     F = field(eltype(c))
     N = ndata(c)
 
@@ -66,9 +69,11 @@ function elementwise_solve(prob, c, reg, τnspec, request, tol, maxiter, init)
             break
         end
     end
-    Q, post = posterior_output(request, c, reg.L, D, τn)
+    # back to the units of the problem
+    τn, τs, D = physical_noise(τnspec0, τn, s), physical_signal(τs, 2, s), physical_weights(D, s)
+    Q, post = posterior_output(request, c0, reg.L, D, τn)
     hyper = (τn = τn, τs = τs)
-    return InverseSolution(output_shape(prob, U), D, hyper, length(history), converged, history, Q, post)
+    return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post)
 end
 
 # Initial Tikhonov parameter: ‖2 Hᴴ y‖∞ by default, a fixed value, or a parameter choice rule

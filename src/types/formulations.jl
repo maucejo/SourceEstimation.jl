@@ -142,7 +142,9 @@ Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal li
 
     p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(q_g) p(τn)
 
-Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
+Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters; the problem is normalized internally, so that they do not depend on the units of the data.
+
+The posterior has several local modes: the MAP depends on the initial solution (keyword `init` of [`solve`](@ref)) and on the initial shapes given by `prior`. A start that is too regularized can lead to the degenerate mode `u ≈ 0`, sometimes with `sol.converged = true`.
 
 With an [`ARD`](@ref) prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression, Tipping, JMLR 2001): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
 

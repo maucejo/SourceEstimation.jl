@@ -11,7 +11,9 @@ abstract type ParameterChoice end
 """
     LCurve()
 
-L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter maximizing the curvature of the L-curve.
+L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter at the corner of the L-curve `(log ‖y - Hu‖, log ‖Lu‖)`, i.e. maximizing its signed curvature (positive at the corner). The selected solution does not depend on the units of `y` and `H`.
+
+Default rule of [`Additive`](@ref), and of the initial solution of [`Bayesian`](@ref) problems solved by [`MAP`](@ref) (except for sparse operators, for which the SVD is not available).
 
 **Example**
 ```julia

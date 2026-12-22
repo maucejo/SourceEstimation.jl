@@ -1,9 +1,9 @@
 # SourceEstimation.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/SourceEstimation.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-0.1.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-0.2.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](LICENSE)
-[![DispatchDoctor](https://img.shields.io/badge/%F0%9F%A9%BA_tested_with-DispatchDoctor.jl-blue?labelColor=white)](https://github.com/MilesCranmer/DispatchDoctor.jl)
+[![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
 `SourceEstimation.jl` is a Julia package designed to solve regularized linear inverse problems of the form `y = H u + n` in the time and frequency domains. It is primarily intended for force reconstruction and source identification in structural dynamics and acoustics, but it can be used for any linear inverse problem. This package can be used for educational and research purposes. As a teacher, you can use it to illustrate regularization theory and its practical implementation. As a researcher, you can use it to compare regularization strategies on your own data.
 

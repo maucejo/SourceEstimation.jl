@@ -122,7 +122,7 @@ h = sol.hyper
 @printf "acceptance rate of q: %.2f\n" only(h.acceptance_q)
 ```
 
-The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. 5000 draws still leave a few hundred effectively independent ones. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
+The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. 5000 draws leave only one or two hundred effectively independent ones: enough for the medians, a little short for the 95 % intervals of $tau_s$ and $q$. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
 
 = Credible intervals
 
@@ -156,7 +156,7 @@ forces = [9, 22]
 @printf "standard deviation at the forces: Gibbs %.4f, %.4f N; MAP %.4f, %.4f N\n" posterior_std(sol)[forces]... posterior_std(smap)[forces]...
 ```
 
-The spread of the chain includes the uncertainty on $tau_n$, $tau_s$ and $q$, which the Gaussian approximation ignores. Here, it adds little: at 25 dB, the data determine the noise level and the two forces well, and the standard deviations at the forces agree within a few percent. Away from the forces, the sparse prior drives the sources to zero and both spreads are much smaller, the more so for the chain. All the reference values lie inside the 95 % intervals. The difference between the two approaches grows with the uncertainty on the hyperparameters: fewer measurements, a lower signal-to-noise ratio, or a prior whose parameters are poorly determined by the data.
+The spread of the chain includes the uncertainty on $tau_n$, $tau_s$ and $q$, which the Gaussian approximation ignores. Here, it adds little: at 25 dB, the data determine the noise level and the two forces well. The spread of the chain at the forces is even smaller than that of the Gaussian approximation, in which the neighbouring points keep a larger variance. Away from the forces, the sparse prior drives the sources to zero and both spreads are much smaller, the more so for the chain. All the reference values lie inside the 95 % intervals. The difference between the two approaches grows with the uncertainty on the hyperparameters: fewer measurements, a lower signal-to-noise ratio, or a prior whose parameters are poorly determined by the data.
 
 = Which hyperparameters are sampled
 
@@ -248,7 +248,7 @@ fig
 print(join((@sprintf("%-24s error %5.1f %%, median q = %.2f, Geweke z(q) = %5.2f, converged: %s", name, relative_error(uref, s), only(s.hyper.q), only(s.hyper.geweke_q), s.converged) for (name, s) in chains_init), "\n"))
 ```
 
-The Geweke test does not reveal the problem: the chains look stationary, and the two that pass the test still do not sample the same distribution: their shapes stay in three distinct ranges, and the chain started from the smooth Tikhonov solution gives a larger shape and a larger error. Longer chains or other seeds do not change this. The cause is the Gaussian approximation used to draw the sources: the components that are close to zero get very large weights, so that their draws stay close to zero. The chain keeps the support of its starting point, and the posterior it explores depends on it.
+The Geweke test does not reveal the problem: it compares each chain with itself only, and it accepts the chain started from the Tikhonov solution, the least accurate of the three. The chains do not sample the same distribution: their shapes stay in three distinct ranges, and the chain started from the smooth Tikhonov solution gives a larger shape and a larger error. Longer chains or other seeds do not change this. The cause is the Gaussian approximation used to draw the sources: the components that are close to zero get very large weights, so that their draws stay close to zero. The chain keeps the support of its starting point, and the posterior it explores depends on it.
 
 Two practical consequences follow. First, a single-chain diagnostic cannot detect this: compare chains started from different reconstructions, as above, before trusting the intervals on the hyperparameters; this is what several chains do (next section). Second, start the chain from a solution consistent with the prior. For a sparse prior, the default start (the MAP with the shape of the prior) or a multiplicative $ell_1$ solution is a better choice than a smooth Tikhonov solution. The section after next removes the cause.
 
@@ -408,7 +408,7 @@ Legend(fig[2, 1:2], ax, orientation = :horizontal, framevisible = false)
 fig
 ```
 
-Below 300 Hz, no method separates the two forces. Above, the chains started from the multiplicative $ell_1$ solution recover them at every frequency, including those where the MAP with estimated shape fails (around 1000 Hz and above 1800 Hz). With the default start, the chains fail at the frequencies where the MAP with the shape fixed at $q = 1$ is null: started from $bold(u) = bold(0)$, a chain stays there, as explained in #link("#starting-the-chain")[Starting the chain]. The figure illustrates the rule of that section: when the default start looks degenerate (a reconstruction close to zero), give `init` explicitly. The warnings of `solve` above gather the frequencies where the diagnostics of these single, short chains fail; with several chains per frequency, $hat(R)$ would also flag the frequencies where the chains depend on their start.
+Below 300 Hz, no method separates the two forces. Above, the chains started from the multiplicative $ell_1$ solution recover them at every frequency, and so do the MAP and the chains with the default start. Below 300 Hz, the default start, the MAP with the shape fixed at $q = 1$, is null: started from $bold(u) = bold(0)$, a chain stays there (error of 100 %), as explained in #link("#starting-the-chain")[Starting the chain]. When the default start looks degenerate (a reconstruction close to zero), give `init` explicitly. The warnings of `solve` above gather the frequencies where the diagnostics of these single, short chains fail; with several chains per frequency, $hat(R)$ would also flag the frequencies where the chains depend on their start.
 
 = Practical advice
 

@@ -122,16 +122,19 @@ Selecting the $lambda_g$ automatically is not available yet. Choosing each $lamb
 
 == Parameter choice rules <parameter-choice>
 
-All the rules work on the spectral description of the weighted quadratic problem $min_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L u))_2^2$ solved at each iteration, namely SVD of $bold(H W)^(-1 slash 2)$ if $bold(L) = bold(I)$, generalized SVD (GSVD) of the pair $(bold(H), bold(W)^(1 slash 2) bold(L))$ otherwise. Let $gamma_i$ denote the (generalized) singular values and $beta_i$ the coefficients of the data in the corresponding basis. The criteria are minimized in $t = log ell$, with $lambda = ell^2$, by a grid search refined by Brent's method.
+All the rules work on the spectral description of the weighted quadratic problem $min_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L u))_2^2$ solved at each iteration, namely SVD of $bold(H W)^(-1 slash 2)$ if $bold(L) = bold(I)$, generalized SVD (GSVD) of the pair $(bold(H), bold(W)^(1 slash 2) bold(L))$ otherwise. Let $gamma_i$ denote the (generalized) singular values and $beta_i$ the coefficients of the data in the corresponding basis. The criteria are minimized in $t = log lambda$ by a grid search refined by Brent's method.
 
-/ L-curve (`LCurve()`): the parametric curve $(log norm(bold(y) - bold(H space.hair u)_lambda), log norm(bold(L u)_lambda))$ has the shape of an "L"; its corner, the point of maximum curvature, balances the residual and the solution norms @Hansen1993.
+/ L-curve (`LCurve()`): the parametric curve $(log norm(bold(y) - bold(H space.hair u)_lambda), log norm(bold(L u)_lambda))$ has the shape of an "L"; its corner, the point of maximum curvature, balances the residual and the solution norms @Hansen1993. Let $rho(lambda) = norm(bold(y) - bold(H space.hair u)_lambda)_2^2$ and $xi(lambda) = norm(bold(W)^(1 slash 2) bold(L u)_lambda)_2^2$ denote the squared norms. Their derivatives with respect to $lambda$ satisfy $rho' = -lambda xi'$ and $rho'' = -xi' - lambda xi''$, with $xi' < 0$, which gives the signed curvature of this logarithmic curve without second derivatives:
+  $ kappa(lambda) = 2 (xi rho) / abs(xi') dot (xi rho + lambda xi' rho + lambda^2 xi xi') / (lambda^2 xi^2 + rho^2)^(3 slash 2). $
+  When $lambda$ increases, the curve first goes down (the solution norm decreases), then to the right (the residual increases): $kappa$ is positive at the corner, and negative where the curve is concave, at strong regularization. The rule maximizes $kappa$. All the terms being homogeneous, the selected solution does not depend on the units of $bold(y)$ and $bold(H)$: multiplying $bold(H)$ by $b$ multiplies $lambda$ by $b^2$.
 
 / Generalized cross-validation (`GCV()`): minimizes the predictive error estimate @Golub1979
   $ G(lambda) = norm(bold(y) - bold(H space.hair u)_lambda)_2^2 / (op("tr")(bold(I) - bold(H H)_lambda^sharp)^2), $
   where $bold(H)_lambda^sharp$ is the regularized inverse.
 
 / Bayesian estimator (`BayesEstimator()`): maximizes the marginal posterior of the regularization parameter, i.e. minimizes @Pereira2015
-  $ J_"MAP" (ell) = sum_(i=1)^M log(gamma_i^2 + ell^2) + (M - 2) log(1/M sum_(i=1)^M (|beta_i|^2) / (gamma_i^2 + ell^2)). $
+  $ J_"MAP" (lambda) = sum_(i=1)^N log(gamma_i^2 + lambda) + (N - 2) log hat(alpha)(lambda), quad hat(alpha)(lambda) = 1/N sum_(i=1)^N (|beta_i|^2) / (gamma_i^2 + lambda), $
+  where $N$ is the number of data and $hat(alpha)$ the most probable variance of the prior. For an over-determined problem, the components of the data outside the range of $bold(H)$ have a zero singular value ($gamma_i = 0$): they only contain noise and help to determine its level, hence $lambda$. The components left unregularized by $bold(L)$ (null space) are excluded from the sums and from $N$.
 
 Two rules are only used to *initialize* the iterative algorithms, including those of the multiplicative formulations (keyword `init` of `solve`):
 

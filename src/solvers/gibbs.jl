@@ -29,7 +29,7 @@ gibbs_start(::Nothing, prob, f, R, tol, maxiter, inner_tol, inner_maxiter) =
     gibbs_start(default_start(prob, f, R, tol, maxiter, inner_tol, inner_maxiter),
                 prob, f, R, tol, maxiter, inner_tol, inner_maxiter)
 gibbs_start(init::Formulation, prob, f, R, tol, maxiter, inner_tol, inner_maxiter) =
-    gibbs_start(solve(prob, init; R, tol, maxiter), prob, f, R, tol, maxiter, inner_tol, inner_maxiter)
+    gibbs_start(solve_strategy(strategy(prob, init), prob, init, default_algorithm(init); R, tol, maxiter), prob, f, R, tol, maxiter, inner_tol, inner_maxiter)
 gibbs_start(init, prob, f, R, tol, maxiter, inner_tol, inner_maxiter) =
     throw(ArgumentError("`init` of the Gibbs sampler must be a formulation, an InverseSolution or `nothing`, got $(typeof(init))"))
 
@@ -70,6 +70,9 @@ end
 # ‖H Z‖ (whitened operator; Z: nu × ns)
 operator_norm2(c::Union{DenseCache,SparseCache}, Z) = sum(abs2, c.H * vec(Z))
 operator_norm2(c::BlockCache, Z) = sum(j -> sum(abs2, c.blocks[j].H * view(Z, :, j)), eachindex(c.blocks))
+
+# Starting point in normalized units
+normalized_start(x::GibbsStart, s::Normalization) = GibbsStart(x.u ./ s.u, x.τn * s.y^2)
 
 function disperse(rng, s::GibbsStart, c)
     Z = randn(rng, eltype(c), size(s.u))
@@ -113,6 +116,7 @@ const ESS_MIN = 100
 # Diagnostics of a hyperparameter from its chains (columns of X): R̂, bulk ESS, Geweke z-score of the
 # worst chain (NaN for a fixed hyperparameter)
 function chain_diagnostics(X::AbstractMatrix{<:Real})
+    all(==(first(X)), X) && return (rhat = NaN, ess = NaN, z = NaN)      # fixed hyperparameter
     zs = [geweke(view(X, :, j)) for j in axes(X, 2)]
     z = any(isnan, zs) ? NaN : zs[argmax(abs.(zs))]
     return (rhat = rhat(X), ess = ess_bulk(X), z = z)
@@ -125,6 +129,11 @@ chain_columns(draws, get) = reduce(hcat, [get(d) for d in draws])
 
 pooled_draws(draws) = (cat((d.u for d in draws)...; dims = 3), reduce(vcat, [d.τn for d in draws]),
                        reduce(hcat, [d.τs for d in draws]), reduce(hcat, [d.q for d in draws]))
+
+# Pooled draws in the units of the problem (`utils/scaling.jl`): each draw of τs with its own shapes q, or a common exponent (2, `ARD` prior)
+physical_draws(τnspec, u, τn, τs, q, s::Normalization) = physical_draws(τnspec, u, τn, τs, q, q, s)
+physical_draws(τnspec, u, τn, τs, q, exponent, s::Normalization) =
+    (physical_unknown(u, s), physical_noise(τnspec, τn, s), physical_signal(τs, exponent, s), q)
 
 # Draws of the hyperparameters, or fixed values (dispatch on the specification of `Bayesian`)
 draw_shape(::Estimated, rng, s, F, q, v, τ, bounds, adapt, it) =
@@ -140,9 +149,9 @@ draw_noise(τspec::Real, rng, F, N, r2, τ) = float(τspec)
 initial_gibbs_noise(::Estimated, start) = start.τn
 initial_gibbs_noise(τ::Real, start) = float(τ)
 
-# u ~ N(μ, (τn A)⁻¹), A = Hᴴ H + Lᴴ D L (samplers of `posterior.jl`)
-function draw_conditional(rng, c, S, D, τn, μ)
-    δ = centered_samples(rng, c, S, D, posterior_factor(c, S, D), τn, 1)
+# u ~ N(μ, (τn A)⁻¹), A = Hᴴ H + Lᴴ D L (samplers of `posterior.jl`), with the factorization of A computed by the last solve of `sys`, of weights D
+function draw_conditional(rng, sys, D, τn, μ)
+    δ = centered_samples(rng, sys.c, sys.S, D, last_factor(sys, D), τn, 1)
     return μ .+ reshape(δ, size(μ))
 end
 
@@ -160,7 +169,7 @@ Full Bayesian inference (MSSP 2018): hybrid Gibbs sampler of the hierarchical mo
 - `inner_tol` - `Real`: tolerance of the IR algorithm computing the conditional mode of `u` at each iteration (warm-started from the previous mode; `ModeApproximation()` only)
 - `inner_maxiter` - `Integer`: maximum number of IR iterations
 - `init` - `Nothing`, `Formulation`, `InverseSolution` or a vector of them (one per chain): starting point — solution of a formulation solved first (`Additive`, `Multiplicative`, `Bayesian`…), a solution already computed, or by default the MAP of `f` with the shapes fixed at the values `q0` of the prior (`MAP()`, `q = Fixed()`, Eq. (24) of MSSP 2018). Its `u` and noise precision `hyper.τn` start the first chain, the other chains starting from over-dispersed perturbations of it; the signal precisions start at the mode of their full conditional given `u` and the shapes of the prior
-- `precision` - not used: the chains are always returned
+- `precision` - not used (`solve` warns when it is `true`): the posterior is given by the chains, always returned in `sol.posterior`
 
 **Outputs**
 - `sol` - `InverseSolution`: posterior median of `u` (draws of all the chains), median of `λ_g = τs_g / τn`, `hyper` (medians of `τn`, `τs`, `q`; rank-normalized split R̂ `rhat_τn`, `rhat_τs`, `rhat_q`; bulk effective sample sizes `ess_τn`, `ess_τs`, `ess_q`; Geweke z-scores of the worst chain `geweke_τn`, `geweke_τs`, `geweke_q`; acceptance rates `acceptance_q` of the HMC updates, averaged over the chains — `NaN` for fixed hyperparameters), `iterations` (number of iterations of each chain), `converged` (several chains: `R̂ < 1.01` for every sampled hyperparameter; a single chain: `|z| < 2`), empty `history`, and the pooled chains in `sol.posterior`
@@ -173,12 +182,16 @@ function solve_joint(prob::InverseProblem, f::Bayesian, alg::Gibbs; R = nothing,
     c, reg = setup(prob, f.prior, R)
     check_u_step(alg.u_step, f, reg)                    # before the (costly) initialization
     rngs = chain_generators(alg)
-    starts = gibbs_starts(init, alg.nchains, alg.rng, c, prob, f, R, tol, maxiter, inner_tol, inner_maxiter)
-    τnspec = noise_spec(f.τn, R)
+    s = normalization(c, f.τs)                          # chains in normalized units (`utils/scaling.jl`)
+    cn = normalize_cache(c, s)
+    starts = [normalized_start(x, s) for x in
+              gibbs_starts(init, alg.nchains, alg.rng, c, prob, f, R, tol, maxiter, inner_tol, inner_maxiter)]
+    τnspec0 = noise_spec(f.τn, R)
+    τnspec = normalized_noise(τnspec0, s)
     draws = run_chains(rngs, starts) do rng, start
-        gibbs_solve(alg.u_step, f, alg, c, reg, τnspec, start, rng, inner_tol, inner_maxiter)
+        gibbs_solve(alg.u_step, f, alg, cn, reg, τnspec, start, rng, inner_tol, inner_maxiter)
     end
-    return gibbs_solution(prob, f, τnspec, draws, alg.burnin + alg.nsamples * alg.thin)
+    return gibbs_solution(prob, f, τnspec0, draws, s, alg.burnin + alg.nsamples * alg.thin)
 end
 
 """
@@ -193,7 +206,7 @@ Full Bayesian inference of the element-wise model of an [`ARD`](@ref) prior (Rel
 - `R` - noise covariance (see [`solve`](@ref)), `nothing` if not provided
 - `tol`, `maxiter` - tolerance and maximum number of iterations of the initialization solve
 - `init` - `Nothing`, `Formulation`, `InverseSolution` or a vector of them (one per chain): starting point (see the method for `Lq` priors) — by default the MAP of `f` (element-wise algorithm, Relevance Vector Regression). The element-wise precisions start at the mode of their full conditional given its `u`
-- `precision` - not used: the chains are always returned
+- `precision` - not used (`solve` warns when it is `true`): the posterior is given by the chains, always returned in `sol.posterior`
 
 **Outputs**
 - `sol` - `InverseSolution`: posterior median of `u`, median of the element-wise parameters `Λ = φτ / (cτn)` (layout of `L u`) in `sol.λ`, `hyper` (medians of `τn` and of the element-wise precisions `τs`, layout of `L u`; R̂ `rhat_τn`, `rhat_τs`; bulk effective sample sizes `ess_τn`, `ess_τs`; Geweke z-scores of the worst chain `geweke_τn`, `geweke_τs` — `NaN` for a fixed `τn`), `iterations` (of each chain), `converged` (`R̂ < 1.01` for `τn` with several chains, `|z| < 2` with a single chain: the heavy-tailed chains of the precisions of irrelevant components are not tested), empty `history`, and the pooled chains in `sol.posterior` (`τs`: one row per component of `L u`, `q`: empty)
@@ -205,14 +218,18 @@ function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, alg::Gibbs; 
                      tol = 1e-8, maxiter = 200, init = nothing)
     c, reg = setup(prob, f.prior, R)
     rngs = chain_generators(alg)
-    starts = gibbs_starts(init, alg.nchains, alg.rng, c, prob, f, R, tol, maxiter, nothing, nothing)
-    τnspec = noise_spec(f.τn, R)
+    s = normalization(c, f.τs)                          # chains in normalized units (`utils/scaling.jl`)
+    cn = normalize_cache(c, s)
+    starts = [normalized_start(x, s) for x in
+              gibbs_starts(init, alg.nchains, alg.rng, c, prob, f, R, tol, maxiter, nothing, nothing)]
+    τnspec0 = noise_spec(f.τn, R)
+    τnspec = normalized_noise(τnspec0, s)
     draws = run_chains(rngs, starts) do rng, start
-        ard_gibbs_solve(alg, c, reg, τnspec, start, rng)
+        ard_gibbs_solve(alg, cn, reg, τnspec, start, rng)
     end
     F = field(eltype(c))
     U0 = Matrix{eltype(c)}(first(starts).u)
-    return ard_solution(prob, τnspec, draws, alg.burnin + alg.nsamples * alg.thin,
+    return ard_solution(prob, τnspec0, draws, s, alg.burnin + alg.nsamples * alg.thin,
                         size(apply!(smoothing_buffer(reg.L, U0), reg.L, U0)), prior_factor(F, 2.0) / misfit_factor(F))
 end
 
@@ -253,7 +270,7 @@ function ard_gibbs_solve(alg, c, reg, τnspec, start, rng)
         τn = draw_noise(τnspec, rng, F, N, residual_norm2!(sys, U), τn)
         D .= scale .* τ ./ τn
         weighted_solve!(μ, sys, D)
-        U = draw_conditional(rng, c, reg.L, D, τn, μ)
+        U = draw_conditional(rng, sys, D, τn, μ)
         if it > alg.burnin && (it - alg.burnin) % alg.thin == 0
             k += 1
             Uc[:, :, k] = U
@@ -265,9 +282,9 @@ function ard_gibbs_solve(alg, c, reg, τnspec, start, rng)
 end
 
 # Solution of the element-wise sampler from the draws of its chains (`dims`: layout of L u)
-function ard_solution(prob, τnspec, draws, niter, dims, scale)
+function ard_solution(prob, τnspec, draws, s, niter, dims, scale)
     m = length(draws)
-    Uc, τnc, τsc, qc = pooled_draws(draws)
+    Uc, τnc, τsc, qc = physical_draws(τnspec, pooled_draws(draws)..., 2, s)
     dτn = chain_diagnostics(chain_columns(draws, d -> d.τn))
     dτs = [chain_diagnostics(chain_columns(draws, d -> d.τs[i, :])) for i in axes(τsc, 1)]
     rows(X) = [view(X, i, :) for i in axes(X, 1)]
@@ -323,7 +340,7 @@ function gibbs_solve(::ModeApproximation, f, alg, c, reg, τnspec, start, rng, i
         regq = with_terms(reg, with_shapes(reg.terms, q))
         st = reweighting(sys, regq, Additive(f.prior, λu), Umode, ε; tol = inner_tol, maxiter = inner_maxiter)
         Umode = st.U
-        U = draw_conditional(rng, c, reg.L, st.D, τn, Umode)
+        U = draw_conditional(rng, sys, st.D, τn, Umode)
 
         if !adapt && (it - alg.burnin) % alg.thin == 0
             k += 1
@@ -507,7 +524,7 @@ function gibbs_solve(::ScaleMixture, f, alg, c, reg, τnspec, start, rng, inner_
         τn = draw_noise(τnspec, rng, F, N, residual_norm2!(sys, U), τn)
         mixture_weights!(rng, D, F, reg, V, τs, τn, q)
         weighted_solve!(μ, sys, D)
-        U = draw_conditional(rng, c, reg.L, D, τn, μ)
+        U = draw_conditional(rng, sys, D, τn, μ)
         if !adapt && (it - alg.burnin) % alg.thin == 0
             k += 1
             Uc[:, :, k] = U
@@ -519,10 +536,10 @@ function gibbs_solve(::ScaleMixture, f, alg, c, reg, τnspec, start, rng, inner_
     return ChainDraws(Uc, τnc, τsc, qc, samplers)
 end
 
-# Solution from the draws of the chains: medians of the pooled draws, diagnostics of the chains
-function gibbs_solution(prob, f, τnspec, draws, niter)
+# Solution from the draws of the chains: medians of the pooled draws in the units of the problem, diagnostics of the chains in normalized units (they do not depend on the units, whereas τs_g / s_u^(q_g) mixes the draws of τs_g and q_g)
+function gibbs_solution(prob, f, τnspec, draws, s, niter)
     m = length(draws)
-    Uc, τnc, τsc, qc = pooled_draws(draws)
+    Uc, τnc, τsc, qc = physical_draws(τnspec, pooled_draws(draws)..., s)
     G = size(τsc, 1)
     dτn = chain_diagnostics(chain_columns(draws, d -> d.τn))
     dτs = [chain_diagnostics(chain_columns(draws, d -> d.τs[g, :])) for g in 1:G]
@@ -576,7 +593,3 @@ function warn_chains(sol, f, m)
     isempty(msgs) || @warn "Gibbs sampler: $(join(msgs, "; ")). Lengthen the chains (`burnin`, `nsamples`), check their traces (`sol.posterior`) and compare their starting points (`init`)."
     return sol
 end
-
-# Full Bayesian inference: diagnostics of the chains checked once the problem is solved (all samples)
-solve(prob::InverseProblem, f::Bayesian, alg::Gibbs; kwargs...) =
-    warn_chains(solve_strategy(strategy(prob, f), prob, f, alg; kwargs...), f, alg.nchains)

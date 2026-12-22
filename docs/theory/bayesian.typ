@@ -80,6 +80,29 @@ $ M_g log Gamma(1/q_g) - M_g/q_g log(tau_s / q_g) - (M_g + a - 1) log q_g + b q_
 
 Estimating $q_g$ lets the data decide between a sparse and a distributed reconstruction, which makes the method fully automatic. The weakly informative hyperpriors use $a = 1$ and a small $b$.
 
+== Normalized units <normalized-units>
+
+A fixed $b$ is not neutral: its dimension is that of $norm(bold(r))_2^2$ or $norm(bold(v)_g)_(q_g)^(q_g)$, so that it is negligible for some units of the data and dominant for others. The dimension of $tau_(s,g)$ also changes with $q_g$, which makes the update of the shape depend on the unit of $bold(u)$. The Bayesian problems are therefore solved in normalized units
+
+$ bold(y) = s_y bold(y)', quad bold(u) = s_u bold(u)', quad bold(H) = s_y / s_u bold(H)', $
+
+where $s_y$ is the root mean square of the (whitened) data and $s_u = s_y slash s_H$, $s_H$ being the root mean square of the norms of the columns of $bold(H)$. The results are given in the original units, with $tau_n = tau'_n slash s_y^2$ and $tau_(s,g) = tau'_(s,g) slash s_u^(q_g)$. Expressing the forces in N or kN, or the responses in m or µm, thus leads to the same reconstruction. When $bold(tau_s)$ is fixed by the user, the unit of $bold(u)$ is kept ($s_u = 1$). This applies to `MAP()`, to the relevance vector regression and to `Gibbs()`.
+
+== Influence of the starting point <starting-point>
+
+The joint posterior of $bold(u)$ and of the hyperparameters is not convex: it has several local modes, and the alternating updates converge to one that depends on the initial solution. The quality of this solution therefore influences the final result. By default, it is a Tikhonov solution whose parameter is selected by the L-curve; the keyword `init` of `solve` gives another rule or a value of the parameter:
+
+```julia
+#| eval: false
+solve(prob, Bayesian(Lq(1.0)); init = GCV())
+```
+
+A start that is too regularized is the most harmful. If the initial $bold(u)$ is much too small, the update of $tau_(s,g)$ increases the regularization, which reduces $bold(u)$ further: the iterations end in the degenerate mode $bold(u) approx bold(0)$, $tau_(s,g) -> infinity$. The initial shapes $q_g$, given by the prior, play the same role when they are estimated. The algorithm can meet its stopping criterion in such a mode: `sol.converged` is then true and no warning is displayed. In practice:
+
+- check that the reconstructed field is not close to zero and that the residual is consistent with the noise level;
+- compare the solutions obtained from two or three starting points (`LCurve()`, `GCV()`, `BayesEstimator()`), and from different initial shapes;
+- give `R` when the noise level is known: with $tau_n$ fixed, one source of degeneracy disappears.
+
 == Estimated or fixed hyperparameters
 
 Each hyperparameter is either estimated (`Estimated()`) or fixed:

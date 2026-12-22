@@ -100,7 +100,7 @@ function InverseProblem(H::AbstractVector{<:AbstractMatrix}, y::AbstractMatrix)
     return InverseProblem(BlockDiagonalOperator(collect(H)), y)
 end
 
-InverseProblem(H::AbstractArray{<:Any,3}, y::AbstractMatrix) = InverseProblem([H[:, :, j] for j in axes(H, 3)], y)
+InverseProblem(H::AbstractArray{<:Any,3}, y::AbstractMatrix) = InverseProblem([view(H, :, :, j) for j in axes(H, 3)], y)
 
 unknown_size(prob::InverseProblem) = unknown_size(prob.H)
 

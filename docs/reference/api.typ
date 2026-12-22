@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.1.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.2.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
@@ -46,7 +46,7 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-Bayesian>)[`Bayesian`]], [type], [Formulations], [Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal likelihood of covariance `R/τn` (`R`: noise covariance given to #link(<api-solve>)[`solve`]) and, for each group, a generalized Gaussian prior on `L_g u_g` with shape `q_g` and precision `τs_g`:],
   [#link(<api-Estimated>)[`Estimated`]], [type], [Formulations], [Marks a hyperparameter of the #link(<api-Bayesian>)[`Bayesian`] formulation as optimized jointly with the solution (MAP of its full conditional distribution).],
   [#link(<api-Fixed>)[`Fixed`]], [type], [Formulations], [Keeps the shape parameters `q_g` of the #link(<api-Bayesian>)[`Bayesian`] formulation at the values given in the prior (`Lq(q_g)`).],
-  [#link(<api-LCurve>)[`LCurve`]], [type], [Parameter choice rules], [L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter maximizing the curvature of the L-curve.],
+  [#link(<api-LCurve>)[`LCurve`]], [type], [Parameter choice rules], [L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter at the corner of the L-curve `(log ‖y - Hu‖, log ‖Lu‖)`, i.e.],
   [#link(<api-GCV>)[`GCV`]], [type], [Parameter choice rules], [Generalized Cross Validation (Golub, Heath & Wahba, Technometrics 1979).],
   [#link(<api-BayesEstimator>)[`BayesEstimator`]], [type], [Parameter choice rules], [Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al., Appl. Acoust. 2015).],
   [#link(<api-Heuristic>)[`Heuristic`]], [type], [Parameter choice rules], [Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 2017): the geometric mean of the extreme admissible values derived from the (generalized) singular values of `(H, L)`.],
@@ -764,7 +764,9 @@ Hierarchical Bayesian formulation (Aucejo & De Smet, MSSP 2016, 2019): normal li
 p(u, τn, τs, q | y) ∝ p(y | u, τn) Π_g p(L_g u_g | τs_g, q_g) p(τs_g) p(q_g) p(τn)
 ```
 
-Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters.
+Each hyperparameter is either optimized (`Estimated()`) or fixed. Real and complex data lead to different distributions (real or circular complex normal and generalized Gaussian laws). Weakly informative Gamma hyperpriors are used for the estimated hyperparameters; the problem is normalized internally, so that they do not depend on the units of the data.
+
+The posterior has several local modes: the MAP depends on the initial solution (keyword `init` of #link(<api-solve>)[`solve`]) and on the initial shapes given by `prior`. A start that is too regularized can lead to the degenerate mode `u ≈ 0`, sometimes with `sol.converged = true`.
 
 With an #link(<api-ARD>)[`ARD`] prior, `Bayesian(ARD())`, the model has one Gaussian prior precision per component of `L u` instead (Relevance Vector Regression, Tipping, JMLR 2001): the signal precisions are always estimated, and `q` and `shape_bounds` are not used.
 
@@ -865,7 +867,9 @@ Selection or initialization of the regularization parameter.
 LCurve()
 ```
 
-L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter maximizing the curvature of the L-curve.
+L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter at the corner of the L-curve `(log ‖y - Hu‖, log ‖Lu‖)`, i.e. maximizing its signed curvature (positive at the corner). The selected solution does not depend on the units of `y` and `H`.
+
+Default rule of #link(<api-Additive>)[`Additive`], and of the initial solution of #link(<api-Bayesian>)[`Bayesian`] problems solved by #link(<api-MAP>)[`MAP`] (except for sparse operators, for which the SVD is not available).
 
 *Example*
 
@@ -1193,7 +1197,7 @@ Solving a problem and inspecting its solution.
 
 ```julia
 #| eval: false
-solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init)
+solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init)
 ```
 
 Solve the inverse problem `prob` with the given regularization `formulation`. When the algorithm is omitted, `default_algorithm` is used.
@@ -1213,8 +1217,8 @@ Single-frequency and space–time problems are always solved as a whole.
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
-- `maxiter` - `Integer`: maximum number of iterations
-- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`)
+- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
+- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`). The quality of the initial solution influences the result of the non-convex problems (`q < 1`, Bayesian formulation): compare several starting points in case of doubt
 
 *Outputs*
 

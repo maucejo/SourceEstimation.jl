@@ -133,6 +133,7 @@ Linear system `(Hᴴ H + Lᴴ D L) u = Hᴴ y` of a dense operator, with its wor
 - `b` - `Vector`: right-hand side buffer
 - `x` - `Vector`: solution `vec(U)`
 - `r` - `Vector`: residual `y - H vec(U)`
+- `chol` - `Base.RefValue{Bool}`: whether `A` holds the Cholesky factor of the last solve (see [`last_factor`](@ref))
 """
 struct DenseSystem{C<:DenseCache, S<:SmoothingOperator, T, G, Lt, K}
     c::C
@@ -145,6 +146,7 @@ struct DenseSystem{C<:DenseCache, S<:SmoothingOperator, T, G, Lt, K}
     b::Vector{T}
     x::Vector{T}
     r::Vector{T}
+    chol::Base.RefValue{Bool}
 end
 
 """
@@ -192,7 +194,7 @@ function linear_system(c::DenseCache{T}, S::SmoothingOperator) where {T}
     p = K === nothing ? n : m
     KD = K === nothing ? Matrix{T}(undef, 0, 0) : similar(K)
     return DenseSystem(c, S, G, transposed_operator(c, S), K, Matrix{T}(undef, p, p), KD,
-                       Vector{T}(undef, p), Vector{T}(undef, n), Vector{T}(undef, m))
+                       Vector{T}(undef, p), Vector{T}(undef, n), Vector{T}(undef, m), Ref(false))
 end
 
 linear_system(c::BlockCache, S::SmoothingOperator) = BlockSystem(c, [linear_system(b, S) for b in c.blocks])
@@ -218,17 +220,18 @@ from_standard_form!(x, S::InvertibleSmoothing, nu) = (ldiv!(S.F, reshape(x, nu, 
 #
 # The system matrices are Hermitian positive definite in exact arithmetic, but rounding errors can make them numerically indefinite when the weights span many orders of magnitude, e.g. Lᴴ D L with the element-wise precisions of an ARD prior (up to 1/b = 1e18 for irrelevant components) and L ≠ I. The Cholesky factorization is then replaced by a symmetric indefinite (Bunch–Kaufman) factorization for dense matrices, then LU with partial pivoting if needed, a sparse LU (UMFPACK) for sparse ones. The iterations can then go on, but the posterior quantities are not available (see `posterior_cholesky`).
 
-# x ← A⁻¹ x for a dense Hermitian A, overwritten by the factorization. On failure, `assemble!` rebuilds A (overwritten by `cholesky!`) before the fallback.
+# x ← A⁻¹ x for a dense Hermitian A, overwritten by the factorization; returns whether A now holds its (upper) Cholesky factor. On failure, `assemble!` rebuilds A (overwritten by `cholesky!`) before the fallback.
 function hermitian_ldiv!(A, x, assemble!)
     F = cholesky!(Hermitian(A); check = false)
-    issuccess(F) && return ldiv!(F, x)
+    issuccess(F) && (ldiv!(F, x); return true)
     assemble!(A)
     B = bunchkaufman!(Hermitian(A); check = false)
-    issuccess(B) && return ldiv!(B, x)
+    issuccess(B) && (ldiv!(B, x); return false)
     assemble!(A)
     F = lu!(A; check = false)
     issuccess(F) || error("the linear system is numerically singular (weights spanning too many orders of magnitude, e.g. an ARD prior with L ≠ I driving all the components of L u to zero)")
-    return ldiv!(F, x)
+    ldiv!(F, x)
+    return false
 end
 
 # Cholesky factorization of the posterior precision. No fallback here: a numerically indefinite A has a condition number of the order of 1/eps, and its inverse (posterior covariance) is dominated by rounding errors (e.g. negative variances), whatever the factorization.
@@ -248,7 +251,7 @@ end
 function solve_system!(sys::NormalSystem, d)
     assemble_normal!(sys.A, sys, d)
     copyto!(sys.x, sys.c.Hty)
-    hermitian_ldiv!(sys.A, sys.x, A -> assemble_normal!(A, sys, d))
+    sys.chol[] = hermitian_ldiv!(sys.A, sys.x, A -> assemble_normal!(A, sys, d))
     return sys.x
 end
 
@@ -266,7 +269,7 @@ function solve_system!(sys::WoodburySystem, d)
     KD .= K ./ transpose(d)                                    # K D⁻¹
     assemble_woodbury!(sys.A, KD, K)                           # I + K D⁻¹ Kᴴ
     copyto!(sys.b, sys.c.y)
-    hermitian_ldiv!(sys.A, sys.b, A -> assemble_woodbury!(A, KD, K))  # (I + K D⁻¹ Kᴴ)⁻¹ y
+    sys.chol[] = hermitian_ldiv!(sys.A, sys.b, A -> assemble_woodbury!(A, KD, K))  # (I + K D⁻¹ Kᴴ)⁻¹ y
     mul!(sys.x, KD', sys.b)                                    # D⁻¹ Kᴴ (…)⁻¹ y
     return from_standard_form!(sys.x, sys.S, sys.c.nu)
 end

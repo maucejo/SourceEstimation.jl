@@ -62,6 +62,7 @@ include("utils/spectrum.jl")  # SVD / GSVD of the standard-form problem
 include("utils/regparam.jl")  # L-curve, GCV, Bayesian estimator, heuristic
 include("utils/weights.jl")   # IR weights (reweight!), damping ε, penalty values
 include("utils/bayes.jl")     # real / complex Bayesian model
+include("utils/scaling.jl")   # normalized units of the Bayesian solvers
 
 include("utils/fdiff.jl")    # finite-difference smoothing operators
 export fd_weights, diff_operator, space_sample_operator, sample_rows

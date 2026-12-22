@@ -39,7 +39,7 @@ At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
 
   With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
 
-The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default). The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
+The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^((k)))_1 slash norm(bold(u)^((k)))_1$ falls below `tol`, or after `maxiter` iterations (100 by default, 200 for the relevance vector regression). In the latter case, `sol.converged` is false and `solve` displays a warning, which gives the number of frequencies concerned for a frequency-by-frequency resolution. The initial solution is a Tikhonov solution whose parameter is given by `init`. By default, it is chosen by `Heuristic()` for the multiplicative formulations and equal to the parameter of the formulation (or selected by its choice rule) for the additive one.
 
 == Weights from the optimality condition
 

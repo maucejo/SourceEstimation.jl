@@ -46,7 +46,7 @@ struct Assembled <: Strategy end
 
 strategy(::InverseProblem, f::Formulation) = Joint()
 strategy(::InverseProblem{<:BlockDiagonalOperator}, f::Formulation) = strategy(sample_coupling(f.prior))
-strategy(::InverseProblem{<:DenseOperator}, f::Formulation) = dense_strategy(sample_coupling(f.prior))
+strategy(::InverseProblem{<:Union{DenseOperator,SparseOperator}}, f::Formulation) = dense_strategy(sample_coupling(f.prior))
 strategy(::IndependentSamples) = PerSample()
 strategy(::CoupledSamples) = Joint()
 strategy(::SmoothedSamples) = Assembled()
@@ -54,7 +54,7 @@ dense_strategy(::SampleCoupling) = Joint()
 dense_strategy(::SmoothedSamples) = Assembled()
 
 """
-    solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init)
+    solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init)
 
 Solve the inverse problem `prob` with the given regularization `formulation`. When the algorithm is omitted, [`default_algorithm`](@ref) is used.
 
@@ -73,8 +73,8 @@ Single-frequency and space–time problems are always solved as a whole.
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
-- `maxiter` - `Integer`: maximum number of iterations
-- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`)
+- `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
+- `init` - `Real` or `ParameterChoice`: initial Tikhonov solution — initial regularization parameter, or rule selecting it (`Heuristic()`, `LCurve()`, `GCV()`, `BayesEstimator()`). The quality of the initial solution influences the result of the non-convex problems (`q < 1`, Bayesian formulation): compare several starting points in case of doubt
 
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
@@ -92,8 +92,54 @@ sol = solve(prob, Bayesian(Lq(1.0)), Gibbs(); init = sol)          # full Bayesi
 solve(prob::InverseProblem, f::Formulation; kwargs...) =
     solve(prob, f, default_algorithm(f); kwargs...)
 
-solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...) =
-    solve_strategy(strategy(prob, f), prob, f, alg; kwargs...)
+function solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...)
+    supports(f, alg) || throw(ArgumentError(unsupported_message(f, alg)))
+    s = strategy(prob, f)
+    check_data(s, f, prob.y)
+    check_request(alg, get(kwargs, :precision, false))
+    return warn_convergence(solve_strategy(s, prob, f, alg; kwargs...), f, alg)
+end
+
+# Checks of the arguments, once per call (before the threaded loop over the samples) -------------------
+
+# Algorithms able to solve each formulation (a new algorithm adds its method)
+supports(::Formulation, ::Algorithm) = false
+supports(::Union{Additive,Multiplicative}, ::IR) = true
+supports(::Bayesian, ::MAP) = true
+supports(::Bayesian, ::Gibbs) = true
+supports(::Bayesian{<:ARDPrior}, ::MAP) = false
+supports(::Bayesian{<:ARDPrior}, ::ElementWise) = true
+
+compatible_algorithms(::Union{Additive,Multiplicative}) = "`IR()` (default)"
+compatible_algorithms(::Bayesian) = "`MAP()` (default) or `Gibbs()`"
+compatible_algorithms(::Bayesian{<:ARDPrior}) = "the element-wise algorithm (Relevance Vector Regression, default: omit the algorithm) or `Gibbs()`"
+
+unsupported_message(f, alg) =
+    "the algorithm `$(nameof(typeof(alg)))` does not solve a $(nameof(typeof(f))) formulation with a prior `$(nameof(typeof(f.prior)))`: use $(compatible_algorithms(f))"
+
+# Zero data: the solution is u = 0, but the parameters estimated from the data are undefined (0/0 for the multiplicative formulations, infinite precisions for the Bayesian ones). An additive formulation returns u = 0.
+check_data(::Strategy, ::Additive, y) = nothing
+check_data(::PerSample, ::Additive, y) = nothing
+check_data(::Strategy, f, y) = all(iszero, y) &&
+    throw(ArgumentError("the data are all zero: the parameters of a $(nameof(typeof(f))) formulation cannot be estimated (the solution is u = 0)"))
+function check_data(::PerSample, f, y)
+    zero_samples = findall(col -> all(iszero, col), collect(eachcol(y)))
+    isempty(zero_samples) || throw(ArgumentError("the data of the samples (columns of `y`) $(join(zero_samples, ", ", " and ")) are all zero: the parameters of a $(nameof(typeof(f))) formulation cannot be estimated (the solution is u = 0 for these samples, remove them from the problem)"))
+    return nothing
+end
+
+check_request(::Algorithm, precision) = nothing
+check_request(::Gibbs, precision) =
+    precision === true && @warn "`precision = true` is not used by the Gibbs sampler (`sol.precision` is `nothing`): the posterior is given by the chains (`sol.posterior`, `posterior_covariance`, `posterior_std`, `credible_interval`)."
+
+# Convergence warning, once per call: iterative algorithms, and chains of the Gibbs sampler (`warn_chains`, solvers/gibbs.jl)
+function warn_convergence(sol, f, alg)
+    sol.converged && return sol
+    samples = haskey(sol.hyper, :converged) ? " for $(count(!, sol.hyper.converged)) of $(length(sol.hyper.converged)) samples (`sol.hyper.converged`)" : ""
+    @warn "$(nameof(typeof(alg))): no convergence after $(sol.iterations) iterations$samples. Check the stopping criterion (`sol.history`), increase `maxiter` or change the starting point (`init`)."
+    return sol
+end
+warn_convergence(sol, f, alg::Gibbs) = warn_chains(sol, f, alg.nchains)
 
 solve_strategy(::Joint, prob, f, alg; kwargs...) = solve_joint(prob, f, alg; kwargs...)
 
@@ -149,7 +195,7 @@ end
 # The problem is vectorized: u = vec(U), y = vec(Y), H block-diagonal (sparse) for a space–frequency problem or the space–time convolution matrix; each group g of rows r_g becomes the group sample_rows(r_g, nu, ns) with the operator kron(Lc_g, L_g) and a mixed norm on the (size(L_g, 1) × size(Lc_g, 1)) matrix L_g U_g Lc_gᵀ.
 
 assembled_operator(op::BlockDiagonalOperator) = blockdiag(sparse.(op.blocks)...)
-assembled_operator(op::DenseOperator) = op.H
+assembled_operator(op::Union{DenseOperator,SparseOperator}) = op.H
 
 # kron(samples, space), kept as I when both are the identity
 vectorized_operator(L::UniformScaling, ::Nothing, n, ns) =

@@ -415,6 +415,12 @@ end
 
 # Convergence diagnostics -------------------------------------------------------------------------
 
+# Autocovariance of lag k of a centered chain z, divided by its length (BLAS dot product). The lags are computed on demand: the sums of the estimators below stop at the first non-positive pair, well before the length of a chain that mixes.
+function autocovariance(z::AbstractVector{<:Real}, k)
+    n = length(z)
+    return @views dot(z[1:(n - k)], z[(k + 1):n]) / n
+end
+
 """
     autocorrelation_time(x)
 
@@ -432,10 +438,10 @@ Integrated autocorrelation time `τ_int = 1 + 2 Σ_k ρ_k` of a chain, the sum b
 function autocorrelation_time(x::AbstractVector{<:Real})
     n = length(x)
     n < 4 && return NaN
-    μ = sum(x) / n
-    c0 = sum(xi -> (xi - μ)^2, x) / n
+    z = x .- sum(x) / n
+    c0 = autocovariance(z, 0)
     c0 > 0 || return NaN
-    ρ(k) = sum((x[i] - μ) * (x[i+k] - μ) for i in 1:(n-k)) / (n * c0)
+    ρ(k) = autocovariance(z, k) / c0
     τ = -1.0                       # τ = -1 + 2 Σ_m Γ_m, Γ_m = ρ_{2m} + ρ_{2m+1}
     for m in 0:((n - 2) ÷ 2)
         Γ = (m == 0 ? 1.0 : ρ(2m)) + ρ(2m + 1)
@@ -590,7 +596,8 @@ function multichain_ess(X::AbstractMatrix{<:Real})
     n, m = size(X)
     n >= 4 || return NaN
     μ = [sum(view(X, :, j)) / n for j in 1:m]
-    acov(t, j) = sum((X[i, j] - μ[j]) * (X[i + t, j] - μ[j]) for i in 1:(n - t)) / n
+    Z = X .- transpose(μ)
+    acov(t, j) = autocovariance(view(Z, :, j), t)
     W = sum(acov(0, j) for j in 1:m) / m * n / (n - 1)
     μm = sum(μ) / m
     varplus = (n - 1) / n * W + (m > 1 ? sum(abs2, μ .- μm) / (m - 1) : 0.0)
@@ -651,11 +658,12 @@ struct MCMCPosterior{T, A<:AbstractArray{T,3}}
     nchains::Int
 end
 
-nchain(P::MCMCPosterior) = size(P.u, 3)
+# Total number of draws (all the chains)
+ndraws(P::MCMCPosterior) = size(P.u, 3)
 
 # Draws of the chain, in the layout of μ (k evenly spaced draws, all of them by default)
 function draw_posterior(rng, P::MCMCPosterior, μ, k)
-    n = nchain(P)
+    n = ndraws(P)
     k <= n || throw(ArgumentError("$k samples requested, but the chains contain $n draws: run the sampler longer (`Gibbs(; nsamples)`)"))
     idx = round.(Int, range(1, n; length = k))
     return reshape(P.u[:, :, idx], size(μ)..., k)
@@ -665,7 +673,7 @@ end
 # chain for the MCMC posterior, 10_000 for the Gaussian approximation
 draw_count(P, k::Integer) = k
 draw_count(::Posterior, ::Nothing) = 10_000
-draw_count(P::MCMCPosterior, ::Nothing) = nchain(P)
+draw_count(P::MCMCPosterior, ::Nothing) = ndraws(P)
 draw_count(P::SamplewisePosterior, ::Nothing) = draw_count(first(P.posteriors), nothing)
 
 # Empirical covariance of the columns of X (n × k: k draws of a vector of size n)
@@ -679,11 +687,11 @@ end
 marginal_covariances(P::MCMCPosterior) =
     [empirical_covariance(P.u[:, j, :]) for j in axes(P.u, 2)]
 
-full_covariance(P::MCMCPosterior) = empirical_covariance(reshape(P.u, :, nchain(P)))
+full_covariance(P::MCMCPosterior) = empirical_covariance(reshape(P.u, :, ndraws(P)))
 
 # Standard deviations directly from the chains (no covariance matrix)
 function marginal_std(P::MCMCPosterior)
-    k = nchain(P)
+    k = ndraws(P)
     k > 1 || throw(ArgumentError("at least two draws are needed for a standard deviation"))
     μ = sum(P.u; dims = 3) ./ k
     return dropdims(sqrt.(sum(abs2, P.u .- μ; dims = 3) ./ (k - 1)); dims = 3)

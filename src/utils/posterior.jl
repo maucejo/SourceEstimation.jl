@@ -70,6 +70,27 @@ posterior_factor(c::BlockCache, S::SmoothingOperator, D) =
     [posterior_factor(c.blocks[j], S, view(D, :, j:j)) for j in 1:c.ns]
 
 """
+    last_factor(sys, D)
+
+Factorization of `A = Hᴴ H + Lᴴ D L` left in the workspace of `sys` by its last solve, of weights `D`: same result as [`posterior_factor`](@ref) without a second factorization. It shares the memory of `sys` and is overwritten by the next solve.
+
+**Inputs**
+- `sys` - `DenseSystem` or `SparseSystem`: linear system
+- `D` - `AbstractMatrix{<:Real}`: weights of the last solve (size of `L U`)
+
+**Outputs**
+- `F` - dense `Cholesky`, `WoodburyFactor` or sparse Cholesky factor (CHOLMOD); an error is thrown if `A` is numerically indefinite (see `posterior_cholesky`)
+"""
+last_factor(sys::NormalSystem, D) =
+    sys.chol[] ? Cholesky(sys.A, 'U', 0) : posterior_factor(sys.c, sys.S, D)
+last_factor(sys::WoodburySystem, D) =
+    sys.chol[] ? WoodburyFactor(sys.KD, vec(D), Cholesky(sys.A, 'U', 0), sys.S, sys.c.nu) : posterior_factor(sys.c, sys.S, D)
+last_factor(sys::SparseSystem, D) = factorized(sys.F[]) ? sys.F[] : posterior_factor(sys.c, sys.S, D)
+
+factorized(::Nothing) = false
+factorized(F::Factorization) = issuccess(F)
+
+"""
     inverse_apply(F, B)
 
 `A⁻¹ B` for a matrix of right-hand sides `B` (`n × k`), from a factorization of `A`.

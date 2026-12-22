@@ -67,38 +67,88 @@ end
 sparse_system_matrix(c::SparseCache, S, d) = c.HtH + sparse_weighted_gram(c, S, d)
 
 """
-Linear system of a sparse operator, with the sparse Cholesky factorization reused from one iteration to the next.
+Linear system of a sparse operator. The sparsity pattern of `A = Hᴴ H + Lᴴ D L` does not depend on the weights: it is computed once, with the position in `A` of each term of `Lᴴ D L`, so that `A` is updated in place at each iteration and the symbolic analysis of its Cholesky factorization is reused.
 
 **Fields**
 - `c` - `SparseCache`: linear cache of the whitened problem
 - `S` - `SmoothingOperator`: smoothing operator
-- `F` - `Base.RefValue{Any}`: sparse Cholesky factorization (`nothing` before the first solve)
+- `Lt` - `SparseMatrixCSC`: transpose of the global smoothing operator (columns of `Lt` = rows of `L`)
+- `A` - `SparseMatrixCSC`: system matrix
+- `G` - `Vector`: values of `Hᴴ H` on the pattern of `A`
+- `pos` - `Vector{Int}`: position in `nonzeros(A)` of the products `conj(Lᵢⱼ) Lᵢₖ`, in the order of the loops of `assemble_sparse!`
+- `F` - `Base.RefValue`: sparse Cholesky factorization (`nothing` before the first solve)
 - `x` - `Vector`: solution `vec(U)`
 - `r` - `Vector`: residual `y - H vec(U)`
 """
-struct SparseSystem{C<:SparseCache, S<:SmoothingOperator, T}
+struct SparseSystem{C<:SparseCache, S<:SmoothingOperator, T, TL, F}
     c::C
     S::S
-    F::Base.RefValue{Any}
+    Lt::SparseMatrixCSC{TL,Int}
+    A::SparseMatrixCSC{T,Int}
+    G::Vector{T}
+    pos::Vector{Int}
+    F::Base.RefValue{Union{Nothing,F}}
     x::Vector{T}
     r::Vector{T}
 end
 
-linear_system(c::SparseCache{T}, S::SmoothingOperator) where {T} =
-    SparseSystem(c, S, Ref{Any}(nothing), Vector{T}(undef, size(c.H, 2)), Vector{T}(undef, size(c.H, 1)))
+transposed_operator(c::SparseCache, ::IdentitySmoothing) = sparse(1.0I, size(c.H, 2), size(c.H, 2))
+transposed_operator(c::SparseCache, S::MatrixSmoothing) = SparseMatrixCSC{eltype(S.L),Int}(sparse(transpose(global_operator(c, S))))
+
+# Position of the entry (i, j) in the nonzeros of A
+function nonzero_position(A::SparseMatrixCSC, i, j)
+    rng = nzrange(A, j)
+    return first(rng) - 1 + searchsortedfirst(view(rowvals(A), rng), i)
+end
+
+# Matrix of ones on the pattern of M: the sum and product of such matrices have no cancellation, hence no missing entry
+pattern(M::SparseMatrixCSC) = SparseMatrixCSC(size(M)..., SparseArrays.getcolptr(M), rowvals(M), ones(length(rowvals(M))))
+
+function linear_system(c::SparseCache{T}, S::SmoothingOperator) where {T}
+    Lt = transposed_operator(c, S)
+    P = pattern(Lt)
+    A = SparseMatrixCSC{T,Int}(pattern(c.HtH) + P * P')
+    G = zeros(T, length(nonzeros(A)))
+    for j in axes(c.HtH, 2), k in nzrange(c.HtH, j)
+        G[nonzero_position(A, rowvals(c.HtH)[k], j)] = nonzeros(c.HtH)[k]
+    end
+    rv = rowvals(Lt)
+    pos = [nonzero_position(A, rv[j], rv[k]) for i in axes(Lt, 2) for k in nzrange(Lt, i) for j in nzrange(Lt, i)]
+    F = SparseArrays.CHOLMOD.Factor{T,Int}
+    return SparseSystem(c, S, Lt, A, G, pos, Ref{Union{Nothing,F}}(nothing),
+                        Vector{T}(undef, size(c.H, 2)), Vector{T}(undef, size(c.H, 1)))
+end
+
+# A = Hᴴ H + Lᴴ diag(d) L, in place
+function assemble_sparse!(sys::SparseSystem, d)
+    Lt, pos = sys.Lt, sys.pos
+    a, nz = nonzeros(sys.A), nonzeros(Lt)
+    copyto!(a, sys.G)
+    p = 0
+    for i in axes(Lt, 2)
+        rng = nzrange(Lt, i)
+        for k in rng, j in rng
+            p += 1
+            a[pos[p]] += conj(nz[j]) * d[i] * nz[k]
+        end
+    end
+    return sys.A
+end
 
 # Numeric factorization, reusing the symbolic analysis of the first call; sparse LU when A is numerically indefinite (see `hermitian_ldiv!`)
 function sparse_factor!(sys::SparseSystem, A)
-    if sys.F[] === nothing
-        sys.F[] = cholesky(Hermitian(A); check = false)
+    F = sys.F[]
+    if F === nothing
+        F = cholesky(Hermitian(A); check = false)
+        sys.F[] = F
     else
-        cholesky!(sys.F[], Hermitian(A); check = false)
+        cholesky!(F, Hermitian(A); check = false)
     end
-    return issuccess(sys.F[]) ? sys.F[] : lu(A)
+    return issuccess(F) ? F : lu(A)
 end
 
 function weighted_solve!(U, sys::SparseSystem, D::AbstractMatrix{<:Real})
-    F = sparse_factor!(sys, sparse_system_matrix(sys.c, sys.S, vec(D)))
+    F = sparse_factor!(sys, assemble_sparse!(sys, vec(D)))
     sys.x .= F \ sys.c.Hty
     copyto!(U, sys.x)
     return U
