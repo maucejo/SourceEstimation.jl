@@ -122,7 +122,7 @@ h = sol.hyper
 @printf "acceptance rate of q: %.2f\n" only(h.acceptance_q)
 ```
 
-The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. Here, 5000 draws leave fewer than 100 effectively independent ones, and `solve` warns: the medians are usable, but longer chains are needed for reliable intervals on $tau_s$ and $q$. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
+The chains of $tau_s$ and $q$ are much more correlated than that of $tau_n$ (lower ESS): the two parameters of the prior are strongly dependent, a large shape going with a large precision. 5000 draws leave far fewer effectively independent ones, from a few tens to a few hundred depending on the seed: enough for the medians, but reliable intervals on $tau_s$ and $q$ need longer chains. When the ESS is too small or $|z| > 2$, increase `burnin` and `nsamples`.
 
 = Credible intervals
 
@@ -212,7 +212,7 @@ end
 print(join(lines, "\n"))
 ```
 
-The shape of the distributed region falls from 2 to between 0.2 and 0.35 depending on the chain, and the reconstruction is lost, whereas the extended formulation (`q = Fixed()`) works.
+The shape of the distributed region falls from 2 to well below 1, and the reconstruction is lost, whereas the extended formulation (`q = Fixed()`) works.
 
 = Starting the chain
 

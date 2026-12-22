@@ -152,18 +152,18 @@ end
 # Full conditionals of the precisions (Gamma laws, Eqs. (20)–(21) of MSSP 2018) ---------------
 #
 # Bayesian model of `bayes.jl`: prior of group g ∝ τs^{kM/q} exp(-φ τs ‖v‖_q^q), likelihood
-# ∝ τn^ν exp(-c τn ‖r‖²), hyperpriors Gamma(a₀, b) on
-# τs_g and τn, a₀ → 0 (`HYPER_A0`). The full conditionals are
-#     τs_g | v, q ~ Gamma(a₀ + k M / q, b + φ ‖v‖_q^q)
-#     τn   | r    ~ Gamma(a₀ + ν, b + c ‖r‖²)
+# ∝ τn^ν exp(-c τn ‖r‖²), hyperpriors Gamma(a, b) on
+# τs_g and τn, a → 0 (`HYPER_A`), as for the MAP. The full conditionals are
+#     τs_g | v, q ~ Gamma(a + k M / q, b + φ ‖v‖_q^q)
+#     τn   | r    ~ Gamma(a + ν, b + c ‖r‖²)
 # whose modes, w.r.t. log τs_g and log τn, are `signal_precision` and `noise_precision`.
 
 draw_signal_precision(rng, F::Field, v, q) =
-    rand_gamma(rng, HYPER_A0 + prior_dimension(F) * length(v) / q,
+    rand_gamma(rng, HYPER_A + prior_dimension(F) * length(v) / q,
                HYPER_B + prior_factor(F, q) * sum(x -> abs(x)^q, v))
 
 draw_noise_precision(rng, F::Field, N, r2) =
-    rand_gamma(rng, HYPER_A0 + noise_exponent(F, N), HYPER_B + misfit_factor(F) * r2)
+    rand_gamma(rng, HYPER_A + noise_exponent(F, N), HYPER_B + misfit_factor(F) * r2)
 
 # Shape parameters: constrained HMC (Section 3.2, Appendix B) ----------------------------------
 
@@ -172,11 +172,11 @@ prior_factor_derivative(::RealField, q) = -1 / q^2
 prior_factor_derivative(::ComplexField, q) = zero(q)
 
 """
-    shape_gradient(F, q, τ, logabs, M)
+    shape_gradient(F, q, τ, logabs, M, bq = HYPER_BQ_MAP)
 
 Derivative with respect to `q` of [`shape_objective`](@ref) (potential energy of the HMC update of the shape parameter, Eq. (B.4) of MSSP 2018, generalized to the real and complex models):
 
-    -kM ψ(k/q)/q² + (kM/q²) log(φτ) - (kM/q) φ'/φ - (a + M - 1)/q + b + τ (φ' S + φ S')
+    -kM ψ(k/q)/q² + (kM/q²) log(φτ) - (kM/q) φ'/φ - (a_q + M - 1)/q + b_q + τ (φ' S + φ S')
 
 with `S = Σ|vᵢ|^q`, `S' = Σ|vᵢ|^q log|vᵢ|`, `ψ` the digamma function.
 
@@ -186,6 +186,7 @@ with `S = Σ|vᵢ|^q`, `S' = Σ|vᵢ|^q log|vᵢ|`, `ψ` the digamma function.
 - `τ` - `Real`: precision of the group
 - `logabs` - `AbstractVector{<:Real}`: `log|vᵢ|` of the non-zero components of the group
 - `M` - `Integer`: number of components of the group
+- `bq` - `Real`: rate of the hyperprior of `q`
 
 **Outputs**
 - `dJ` - `Real`: derivative of the objective
@@ -193,24 +194,24 @@ with `S = Σ|vᵢ|^q`, `S' = Σ|vᵢ|^q log|vᵢ|`, `ψ` the digamma function.
 **References**
 - M. Aucejo, O. De Smet. On a full Bayesian inference for force reconstruction problems. *Mechanical Systems and Signal Processing*, 104:36–59, 2018. [doi:10.1016/j.ymssp.2017.10.023](https://doi.org/10.1016/j.ymssp.2017.10.023)
 """
-function shape_gradient(F::Field, q, τ, logabs, M)
+function shape_gradient(F::Field, q, τ, logabs, M, bq = HYPER_BQ_MAP)
     k, φ, dφ = prior_dimension(F), prior_factor(F, q), prior_factor_derivative(F, q)
     S = sum(x -> exp(q * x), logabs; init = 0.0)
     dS = sum(x -> x * exp(q * x), logabs; init = 0.0)
     return -k * M * digamma(k / q) / q^2 + (k * M / q^2) * log(φ * τ) - (k * M / q) * dφ / φ -
-           (HYPER_A + M - 1) / q + HYPER_BQ + τ * (dφ * S + φ * dS)
+           (HYPER_AQ + M - 1) / q + bq + τ * (dφ * S + φ * dS)
 end
 
 """
     collapsed_shape_objective(F, q, logabs, M)
 
-Negative logarithm (up to a constant) of the full conditional of the shape parameter of a group with the signal precision integrated out. With the prior `p(v | τ, q) = [k-dimensional normalization]^M τ^(kM/q) exp(-φ τ S)`, `S = Σ|vᵢ|^q`, and the hyperprior `τ ~ Gamma(a₀, b)`, `a₀ → 0`,
+Negative logarithm (up to a constant) of the full conditional of the shape parameter of a group with the signal precision integrated out. With the prior `p(v | τ, q) = [k-dimensional normalization]^M τ^(kM/q) exp(-φ τ S)`, `S = Σ|vᵢ|^q`, and the hyperprior `τ ~ Gamma(a, b)`, `a → 0`,
 
-    ∫ τ^(kM/q + a₀ - 1) exp(-(b + φ S) τ) dτ = Γ(a₀ + kM/q) / (b + φ S)^(a₀ + kM/q),
+    ∫ τ^(kM/q + a - 1) exp(-(b + φ S) τ) dτ = Γ(a + kM/q) / (b + φ S)^(a + kM/q),
 
 so that, with the terms of [`shape_objective`](@ref) that do not depend on `τ`,
 
-    J(q) = M log Γ(k/q) - (kM/q) log φ - (a + M - 1) log q + b_q q - log Γ(a₀ + kM/q) + (a₀ + kM/q) log(b + φ S)
+    J(q) = M log Γ(k/q) - (kM/q) log φ - (a_q + M - 1) log q + b_q q - log Γ(a + kM/q) + (a + kM/q) log(b + φ S)
 
 **Inputs**
 - `F` - `Field`: `RealField()` or `ComplexField()`
@@ -224,17 +225,17 @@ so that, with the terms of [`shape_objective`](@ref) that do not depend on `τ`,
 function collapsed_shape_objective(F::Field, q, logabs, M)
     k, φ = prior_dimension(F), prior_factor(F, q)
     S = sum(x -> exp(q * x), logabs; init = 0.0)
-    α = HYPER_A0 + k * M / q
-    return M * loggamma(k / q) - (k * M / q) * log(φ) - (HYPER_A + M - 1) * log(q) + HYPER_BQ * q -
+    α = HYPER_A + k * M / q
+    return M * loggamma(k / q) - (k * M / q) * log(φ) - (HYPER_AQ + M - 1) * log(q) + HYPER_BQ_GIBBS * q -
            loggamma(α) + α * log(HYPER_B + φ * S)
 end
 
 """
     collapsed_shape_gradient(F, q, logabs, M)
 
-Derivative with respect to `q` of [`collapsed_shape_objective`](@ref): with `α = a₀ + kM/q`, `β = b + φS`, `S' = Σ|vᵢ|^q log|vᵢ|`,
+Derivative with respect to `q` of [`collapsed_shape_objective`](@ref): with `α = a + kM/q`, `β = b + φS`, `S' = Σ|vᵢ|^q log|vᵢ|`,
 
-    -kM ψ(k/q)/q² + (kM/q²) log φ - (kM/q) φ'/φ - (a + M - 1)/q + b_q + (kM/q²) ψ(α) - (kM/q²) log β + α (φ' S + φ S')/β
+    -kM ψ(k/q)/q² + (kM/q²) log φ - (kM/q) φ'/φ - (a_q + M - 1)/q + b_q + (kM/q²) ψ(α) - (kM/q²) log β + α (φ' S + φ S')/β
 
 **Inputs**
 - `F` - `Field`: `RealField()` or `ComplexField()`
@@ -249,9 +250,9 @@ function collapsed_shape_gradient(F::Field, q, logabs, M)
     k, φ, dφ = prior_dimension(F), prior_factor(F, q), prior_factor_derivative(F, q)
     S = sum(x -> exp(q * x), logabs; init = 0.0)
     dS = sum(x -> x * exp(q * x), logabs; init = 0.0)
-    α, β = HYPER_A0 + k * M / q, HYPER_B + φ * S
+    α, β = HYPER_A + k * M / q, HYPER_B + φ * S
     return -k * M * digamma(k / q) / q^2 + (k * M / q^2) * log(φ) - (k * M / q) * dφ / φ -
-           (HYPER_A + M - 1) / q + HYPER_BQ + (k * M / q^2) * digamma(α) - (k * M / q^2) * log(β) +
+           (HYPER_AQ + M - 1) / q + HYPER_BQ_GIBBS + (k * M / q^2) * digamma(α) - (k * M / q^2) * log(β) +
            α * (dφ * S + φ * dS) / β
 end
 
@@ -314,7 +315,8 @@ One constrained HMC update of the shape parameter of a group (Section 3.2 of MSS
 function hmc_shape!(rng, s::ShapeSampler, F::Field, q, v, τ, bounds; adapt, iteration)
     logabs = [log(abs(x)) for x in v if !iszero(x)]
     M = length(v)
-    return hmc_step!(rng, s, x -> shape_objective(F, x, τ, logabs, M), x -> shape_gradient(F, x, τ, logabs, M),
+    return hmc_step!(rng, s, x -> shape_objective(F, x, τ, logabs, M, HYPER_BQ_GIBBS),
+                     x -> shape_gradient(F, x, τ, logabs, M, HYPER_BQ_GIBBS),
                      q, bounds; adapt, iteration)
 end
 

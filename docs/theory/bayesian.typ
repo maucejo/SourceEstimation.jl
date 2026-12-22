@@ -21,7 +21,7 @@ The formulation `Bayesian(prior; τn, τs, q)` is built on the following hierarc
 
 / Prior: for each group $g$, the components of $bold(v)_g = bold(L)_g bold(u)_g$ follow a *generalized Gaussian* distribution of shape $q_g$ and precision $tau_(s,g)$. The shape $q_g = 2$ gives a Gaussian prior, $q_g = 1$ a Laplace prior.
 
-/ Hyperpriors: weakly informative Gamma distributions on the precisions and the shapes.
+/ Hyperpriors: weakly informative Gamma distributions on the precisions and the shapes (see #link(<hyperpriors>)[below]).
 
 In its more general form, the joint posterior reads:
 
@@ -58,27 +58,51 @@ In Ref.~@Aucejo2019a, the sources are assumed to be real random vectors for prac
 Both models belong to the family of circular priors whose modulus follows a generalized gamma distribution $p(rho) prop rho^(d-1) e^(-tau rho^q)$: $d = 1$ for the paper, $d = 2$ for the circular generalized Gaussian distribution used here (`prior_dimension`), whose MAP is taken in Cartesian coordinates, i.e. with respect to the same measure as the likelihood. For $q_g = 2$, the circular prior is a complex normal distribution, like the noise, so that $lambda_g = sigma_n^2 slash sigma_v^2$ with $sigma_v^2 = bb(E)|v|^2$ and $sigma_n^2$ the noise variance, whereas the paper's model gives half this value.
 ]
 
+== Hyperpriors <hyperpriors>
+
+The MAP and the Gibbs sampler use the same hyperpriors, except for the rate of the shapes. With $cal(G)(a, b)$ the Gamma distribution of density $prop x^(a - 1) e^(-b x)$:
+
+#table(
+  columns: (auto, auto, 1fr, 1fr),
+  align: left,
+  table.header([*Parameter*], [*Hyperprior*], [*`MAP()`*], [*`Gibbs()`*]),
+  [Precisions $tau_(s,g)$, $tau_n$], [$cal(G)(a, b)$], [$a -> 0$, $b = 10^(-10)$], [$a -> 0$, $b = 10^(-10)$],
+  [Shapes $q_g$, on `shape_bounds`], [$cal(G)(a_q, b_q)$], [$a_q = 1$, $b_q = 10^(-4)$], [$a_q = 1$, $b_q = 1$],
+  [Precisions $tau_(s i)$ of `ARD`], [$cal(G)(a_i, b)$], [$a_i = 1$, $b = 10^(-10)$], [$a_i = 1$, $b = 10^(-10)$],
+)
+
+The rate $b$ is given in #link(<normalized-units>)[normalized units]. The hyperpriors of $tau_(s,g)$ and $tau_n$ are thus $p(tau) prop 1 slash tau$ (Jeffreys), that of $q_g$ is $p(q_g) prop e^(-b_q q_g)$, and that of $tau_(s i)$ is flat.
+
+#calepin.elements.callout(kind: "note")[
+*Why these choices?*
+
+- *$1 slash tau$ rather than a flat hyperprior.* Expressing $bold(u)$ in another unit multiplies $tau_(s,g)$ by a factor $s^(q_g)$. With a flat hyperprior, this factor remains in the prior of $q_g$, so that the shapes drawn by the sampler depend on the unit. With $1 slash tau_(s,g)$, they do not. The exponent of $tau_n$ does not depend on the shapes: the same hyperprior is used for consistency.
+- *Same MAP as in Ref.~@Aucejo2019a.* The mode of a distribution depends on the variable in which its density is written. The mode of $cal(G)(alpha, beta)$ is $(alpha - 1) slash beta$ with respect to $tau$, but $alpha slash beta$ with respect to $log tau$. The flat hyperprior ($a = 1$) with the mode in $tau$ and the hyperprior $1 slash tau$ ($a -> 0$) with the mode in $log tau$ therefore give the same updates. The second form is used here, so that the MAP and the sampler rely on the same distribution.
+- *A different rate $b_q$.* The MAP looks for one maximum, whereas the sampler explores the whole posterior, including a possible second mode at $q_g$ close to 2 for sparse sources. The sampler needs $b_q = 1$, a mild preference for sparse shapes, to limit the weight of this mode. In the MAP, the same rate makes the shapes of the distributed regions too small and degrades their reconstruction. No common value suited both algorithms in our tests on a beam.
+- *A flat hyperprior for `ARD`.* There is no shape to estimate, hence no dependence on the unit to remove. With $1 slash tau_(s i)$, the chains mix better, but the posterior median can lose its sparsity.
+]
+
 = Optimal Bayesian regularization <hyperparameter-updates>
 
-The default algorithm, `MAP()`, maximizes the joint posterior by alternating closed-form updates of the hyperparameters and an IR step on $u$ @Aucejo2019a. With $M_g$ components in group $g$ and Gamma hyperpriors of parameters $(a, b)$, the updates read, for real data,
+The default algorithm, `MAP()`, maximizes the joint posterior by alternating closed-form updates of the hyperparameters and an IR step on $u$ @Aucejo2019a. The maximum is taken with respect to $log tau_n$ and $log tau_(s,g)$ (see the note #link(<hyperpriors>)[above]). With $M_g$ components in group $g$ and the hyperpriors $cal(G)(a, b)$, $a -> 0$, the updates read, for real data,
 
 $
-tau_n = (N + 2(a - 1)) / (norm(r)_2^2 + 2b), quad
-tau_(s,g) = (M_g + q_g (a - 1)) / (norm(bold(v)_g)_(q_g)^(q_g) + q_g b),
+tau_n = (N + 2a) / (norm(r)_2^2 + 2b), quad
+tau_(s,g) = (M_g + q_g a) / (norm(bold(v)_g)_(q_g)^(q_g) + q_g b),
 $
 
 and for complex data
 
 $
-tau_n = (N + a - 1) / (norm(r)_2^2 + b), quad
-tau_(s,g) = (2M_g slash q_g + a - 1) / (norm(bold(v)_g)_(q_g)^(q_g) + b).
+tau_n = (N + a) / (norm(r)_2^2 + b), quad
+tau_(s,g) = (2M_g slash q_g + a) / (norm(bold(v)_g)_(q_g)^(q_g) + b).
 $
 
 The shape parameters $q_g$ are obtained by a one-dimensional minimization of the negative log-posterior on the interval `shape_bounds` (by default $[0.05, 2]$). In the real case, the objective is:
 
-$ M_g log Gamma(1/q_g) - M_g/q_g log(tau_s / q_g) - (M_g + a - 1) log q_g + b q_g + tau_s / q_g sum_i |v_i|^q_g. $
+$ M_g log Gamma(1/q_g) - M_g/q_g log(tau_s / q_g) - (M_g + a_q - 1) log q_g + b_q q_g + tau_s / q_g sum_i |v_i|^q_g. $
 
-Estimating $q_g$ lets the data decide between a sparse and a distributed reconstruction, which makes the method fully automatic. The weakly informative hyperpriors use $a = 1$ and a small $b$.
+Estimating $q_g$ lets the data decide between a sparse and a distributed reconstruction, which makes the method fully automatic.
 
 == Normalized units <normalized-units>
 
@@ -86,7 +110,7 @@ A fixed $b$ is not neutral: its dimension is that of $norm(bold(r))_2^2$ or $nor
 
 $ bold(y) = s_y bold(y)', quad bold(u) = s_u bold(u)', quad bold(H) = s_y / s_u bold(H)', $
 
-where $s_y$ is the root mean square of the (whitened) data and $s_u = s_y slash s_H$, $s_H$ being the root mean square of the norms of the columns of $bold(H)$. The results are given in the original units, with $tau_n = tau'_n slash s_y^2$ and $tau_(s,g) = tau'_(s,g) slash s_u^(q_g)$. Expressing the forces in N or kN, or the responses in m or µm, thus leads to the same reconstruction. When $bold(tau_s)$ is fixed by the user, the unit of $bold(u)$ is kept ($s_u = 1$). This applies to `MAP()`, to the relevance vector regression and to `Gibbs()`.
+where $s_y$ is the root mean square of the (whitened) data and $s_u = s_y slash s_H$, $s_H$ being the root mean square of the norms of the columns of $bold(H)$. In these units, the mean power of the data is 1 and $b = 10^(-10)$. For $tau_n$, this stands for $b = 10^(-10) P$ in the original units, with $P = norm(bold(y))_2^2 slash N$ the mean power of the (whitened) data: $b$ only matters when the residual is of the order of $10^(-10)$ times the power of the data, i.e. for almost noiseless data, for which it keeps $tau_n$ finite. The results are given in the original units, with $tau_n = tau'_n slash s_y^2$ and $tau_(s,g) = tau'_(s,g) slash s_u^(q_g)$. Expressing the forces in N or kN, or the responses in m or µm, thus leads to the same reconstruction. When $bold(tau_s)$ is fixed by the user, the unit of $bold(u)$ is kept ($s_u = 1$). This applies to `MAP()`, to the relevance vector regression and to `Gibbs()`.
 
 == Influence of the starting point <starting-point>
 
@@ -122,17 +146,27 @@ With `R` the exact noise covariance, $tau_n = 1$; when only the relative varianc
 The relevance vector regression assigns *one Gaussian prior precision per component* of $bold(v) = bold(L u)$, in the spirit of sparse Bayesian learning and the relevance vector machine @Tipping2001. This automatic relevance determination (ARD) prior is selected by `solve(prob, Bayesian(ARD()))`, or `Bayesian(ARD(L = D))` with a smoothing operator:
 
 $
-p(v_i | tau_i) prop exp(-phi tau_(s i) |v_i|^2), quad tau_i tilde cal(G)(tau_(s i)|a, b),
+p(v_i | tau_i) prop exp(-phi tau_(s i) |v_i|^2), quad tau_(s i) tilde cal(G)(a_i, b),
 $
 
-with $phi = 1 slash 2$ for real data and $phi = 1$ for complex data. The MAP alternates:
+with $phi = 1 slash 2$ for real data and $phi = 1$ for complex data. The hyperprior is flat, $a_i = 1$ (see #link(<hyperpriors>)[above]). The MAP alternates:
 
 $
-tau_(s i) = (k slash 2 + a - 1) / (phi |v_i|^2 + b), quad
+tau_(s i) = (a_i + k slash 2 - 1) / (phi |v_i|^2 + b), quad
 bold(u) = (bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(Lambda) bold(L))^(-1) bold(H)^sf(H) bold(y), quad bold(Lambda) = bold(tau_s) / tau_n,
 $
 
 (and the update of $tau_n$ if estimated), where $k = 1$ for real and $k = 2$ for complex data and $bold(tau_s)$ is the vector of prior precisions. The precisions of the irrelevant components grow without bound, which drives them to zero: the prior is Gaussian component-wise, but the resulting estimate is sparse. The algorithm is initialized with $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$ @Kim2007.
+
+#calepin.elements.callout(kind: "note")[
+*Role of $b$: a floor on the variances.* With $a_i = 1$, the hyperprior carries no preference on $tau_(s i)$, and $b$ is only a numerical safeguard. Since $phi = k slash 2$, the update also reads
+
+$ 1 / tau_(s i) = |v_i|^2 + b / phi. $
+
+The prior variance of a component is its squared modulus, plus a floor $b slash phi$ ($2b$ for real data, $b$ for complex data), so that $tau_(s i) <= phi slash b$. Without it, the precision of a component that vanishes would be infinite. The floor acts as the hard bound $max(|v_i|^2, b slash phi)$, but it is smooth. With $b = 10^(-10)$ in #link(<normalized-units>)[normalized units], it is negligible for the components that contribute to the data.
+
+`Gibbs()` needs $b > 0$ for another reason. With a flat hyperprior and $b = 0$, the marginal prior of $v_i$ is proportional to $|v_i|^(-(k + 2))$, which is not integrable at zero: the posterior would be improper.
+]
 
 = Full Bayesian inference <full-bayesian>
 
@@ -150,16 +184,14 @@ lo, up = credible_interval(sol)
 
 A Gibbs sampler draws each parameter in turn from its *full conditional* distribution, i.e. its distribution given the current values of all the others. Thanks to the Gamma hyperpriors, which are conjugate to the generalized Gaussian and normal distributions, the full conditionals of the precisions are Gamma distributions. With the notations of the #link(<hyperparameter-updates>)[MAP updates] ($k = 1$, $phi_g = 1 slash q_g$, $c = 1 slash 2$, $nu = N slash 2$ for real data; $k = 2$, $phi_g = c = 1$, $nu = N$ for complex data), one iteration reads:
 
-+ for each group, draw the shape $q_g$ from $p(q_g | bold(u), tau_(s,g)) prop p(bold(v)_g | tau_(s,g), q_g) space.hair p(q_g)$, whose negative logarithm is the objective of the MAP update of $q_g$;
-+ for each group, draw $tau_(s,g) tilde cal(G)(a_0 + k M_g slash q_g, space b + phi_g norm(bold(v)_g)_(q_g)^(q_g))$, with $a_0 -> 0$;
-+ draw $tau_n tilde cal(G)(a_0 + nu, space b + c norm(bold(y) - bold(H u))_2^2)$;
++ for each group, draw the shape $q_g$ from $p(q_g | bold(u), tau_(s,g)) prop p(bold(v)_g | tau_(s,g), q_g) space.hair p(q_g)$, whose negative logarithm is the objective of the MAP update of $q_g$, with the rate $b_q = 1$;
++ for each group, draw $tau_(s,g) tilde cal(G)(a + k M_g slash q_g, space b + phi_g norm(bold(v)_g)_(q_g)^(q_g))$;
++ draw $tau_n tilde cal(G)(a + nu, space b + c norm(bold(y) - bold(H u))_2^2)$;
 + draw $bold(u)$ from $p(bold(u) | bold(y), tau_n, bold(tau_s), bold(q))$.
 
-The hyperpriors of the precisions are $p(tau_(s,g)) prop 1 slash tau_(s,g)$ and $p(tau_n) prop 1 slash tau_n$ (Jeffreys), i.e. $a_0 -> 0$, whereas Ref.~@Aucejo2018c uses $a = 1$ (flat hyperpriors). Expressing $bold(u)$ in another unit multiplies $tau_(s,g)$ by a factor $s^(q_g)$: with a flat hyperprior, the prior of $q_g$ is multiplied by this factor, so that the estimated shapes depend on the unit. With $1 slash tau_(s,g)$, they do not. The unit of the data has no such effect on $tau_n$, whose exponent does not depend on the shapes.
+The hyperpriors are those of the #link(<hyperpriors>)[table above], $a -> 0$ for the precisions, whereas Ref.~@Aucejo2018c uses $a = 1$. The posterior of a shape can have two modes, one sparse and one distributed ($q_g$ close to 2), when the data do not exclude either. The rate $b_q = 1$ limits the weight of the second mode, but the exact sampler described below can still move slowly between both modes, or settle in the distributed one, for an isolated point force: check $hat(R)$ and compare the result with the MAP. `shape_bounds = (0.05, 1.0)` restricts the shapes of a group known to be sparse.
 
-The counterpart is that the posterior of a shape can have two modes, one sparse and one distributed ($q_g$ close to 2), when the data do not exclude either: the exact sampler described below then moves slowly between them, which $hat(R)$ reveals. When the sources of a group are known to be sparse, exclude the second mode with `shape_bounds = (0.05, 1.0)`.
-
-The MAP updates are the modes of the Gamma distributions of steps 2 and 3 with respect to $log tau_(s,g)$ and $log tau_n$: both algorithms rely on the same posterior. Hyperparameters fixed in `Bayesian` are not drawn: with `q = Fixed()`, the sampler is that of the *extended* formulation of Ref.~@Aucejo2018c, and with fixed $tau_n$ and $bold(tau_s)$ that of its *standard* formulation.
+The MAP updates are the modes of the Gamma distributions of steps 2 and 3 with respect to $log tau_(s,g)$ and $log tau_n$: both algorithms rely on the same posterior, up to the rate $b_q$ of the shapes. Hyperparameters fixed in `Bayesian` are not drawn: with `q = Fixed()`, the sampler is that of the *extended* formulation of Ref.~@Aucejo2018c, and with fixed $tau_n$ and $bold(tau_s)$ that of its *standard* formulation.
 
 / Shape parameters: the full conditional of $q_g$ is not a standard distribution. It is sampled by a Hamiltonian Monte Carlo (HMC) update @Neal2011: $q_g$ is the position of a particle of potential energy $U(q_g) = -log p(q_g | dots)$ and Gaussian momentum $p$, the Hamiltonian dynamics is integrated by the leapfrog scheme (`leapfrog` steps, gradient of $U$ in closed form, Eq.~(B.4) of Ref.~@Aucejo2018c), and the end point is accepted with probability $min(1, e^(-Delta H))$. The gradient drives the particle towards the high-probability region, which avoids the random walk of a Metropolis–Hastings update. The truncation of the hyperprior to `shape_bounds` is handled by reflecting the trajectory on the bounds. The step size is adapted during the burn-in towards an acceptance probability of 0.65.
 
@@ -193,8 +225,8 @@ with $bold(mu)_sigma$ the solution of the corresponding weighted Tikhonov proble
 / Special cases: for $q_g = 1$ ($alpha = 1 slash 2$), $w_i = 2 sigma_i$ follows the inverse Gaussian distribution $cal(I G)(tau_(s,g) slash |v_i|, tau_(s,g)^2)$, as in the Bayesian Lasso @Park2008 (circular complex: @Kyung2010), drawn directly; for $q_g = 2$, $sigma_i = phi_g tau_(s,g)$ and no latent variable is needed.
 / Order of an iteration: the shapes (HMC), signal and noise precisions are drawn from their full conditionals given $bold(u)$, the latent variables being integrated out (the same as above), then $bold(sigma)$ and $bold(u)$: the block $(bold(sigma), bold(u))$ leaves $p(bold(u), bold(sigma) | tau_n, bold(tau_s), bold(q))$ invariant, so that the chain samples the exact posterior, complete formulation included. Each iteration costs one linear solve, instead of an IR loop.
 
-/ Joint draw of the shape and the signal precision: when both are estimated, $q_g$ is drawn (HMC) from its full conditional with $tau_(s,g)$ integrated out. With the Gamma hyperprior, $integral_0^oo tau^(alpha - 1) e^(-beta tau) dif tau = Gamma(alpha) slash beta^alpha$, $alpha = a + k M_g slash q_g$, $beta = b + phi_g norm(bold(v)_g)_(q_g)^(q_g)$, so that the potential energy becomes $M_g log Gamma(k slash q_g) - (k M_g slash q_g) log phi_g - (a + M_g - 1) log q_g + b_q q_g - log Gamma(alpha) + alpha log beta$; $tau_(s,g)$ is then drawn from its Gamma full conditional. This removes the posterior correlation between $q_g$ and $tau_(s,g)$.
-/ Scale moves: the transformation $bold(u)_g -> t bold(u)_g$, $tau_(s,g) -> t^(-q_g) tau_(s,g)$, $t > 0$, leaves the prior energy $phi_g tau_(s,g) norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$ invariant. Drawing $t$ from $pi(gamma_t (x)) |J_t| dif t slash t$, with $dif t slash t$ the Haar measure of the multiplicative group, leaves the posterior invariant (generalized Gibbs step @Liu2000). With $d_g$ the real dimension of $bold(u)_g$, $|J_t| = t^(d_g - q_g)$, and the density of $s = log t$ is $log p(s) = -c tau_n norm(bold(y) - bold(H) bold(u)(e^s))^2 - b tau_(s,g) e^(-q_g s) + (d_g - k M_g - q_g (a - 1) - q_g) s$, where the squared residual is a quadratic polynomial in $t$ (three residual evaluations); $s$ is drawn by slice sampling. The move displaces $bold(u)_g$ and $tau_(s,g)$ together along the ridge of the centred parameterization. It requires disjoint regions $bold(u)_g$, which is the case of `Groups`.
+/ Joint draw of the shape and the signal precision: when both are estimated, $q_g$ is drawn (HMC) from its full conditional with $tau_(s,g)$ integrated out. With the Gamma hyperprior, $integral_0^oo tau^(alpha - 1) e^(-beta tau) dif tau = Gamma(alpha) slash beta^alpha$, $alpha = a + k M_g slash q_g$, $beta = b + phi_g norm(bold(v)_g)_(q_g)^(q_g)$, so that the potential energy becomes $M_g log Gamma(k slash q_g) - (k M_g slash q_g) log phi_g - (a_q + M_g - 1) log q_g + b_q q_g - log Gamma(alpha) + alpha log beta$; $tau_(s,g)$ is then drawn from its Gamma full conditional. This removes the posterior correlation between $q_g$ and $tau_(s,g)$.
+/ Scale moves: the transformation $bold(u)_g -> t bold(u)_g$, $tau_(s,g) -> t^(-q_g) tau_(s,g)$, $t > 0$, leaves the prior energy $phi_g tau_(s,g) norm(bold(L)_g bold(u)_g)_(q_g)^(q_g)$ invariant. Drawing $t$ from $pi(gamma_t (x)) |J_t| dif t slash t$, with $dif t slash t$ the Haar measure of the multiplicative group, leaves the posterior invariant (generalized Gibbs step @Liu2000). With $d_g$ the real dimension of $bold(u)_g$, $|J_t| = t^(d_g - q_g)$, and the density of $s = log t$ is $log p(s) = -c tau_n norm(bold(y) - bold(H) bold(u)(e^s))^2 - b tau_(s,g) e^(-q_g s) + (d_g - k M_g - q_g a) s$, where the squared residual is a quadratic polynomial in $t$ (three residual evaluations); $s$ is drawn by slice sampling. The move displaces $bold(u)_g$ and $tau_(s,g)$ together along the ridge of the centred parameterization. It requires disjoint regions $bold(u)_g$, which is the case of `Groups`.
 
 #calepin.elements.callout(kind: "note")[
 On the beam of the #link("../tutorials/full-bayesian.html")[full Bayesian inference tutorial], the posterior of the shape of a group of point forces piles up against the lower bound of `shape_bounds`: about a third of the draws lie within 0.01 of it, whatever the bound. The shape is not identified below about 0.1, and its credible interval mostly reflects the bound. Lowering the bound also slows down the mixing: when $q_g -> 0$, the latent precisions of the near-zero components become extreme and pin them, so that the effective sample sizes of $q_g$ and $tau_(s,g)$ fall from several hundreds (bound 0.05, the default, as in Ref.~@Aucejo2019a) to a few tens (bound 0.01) for 20 000 iterations. Check `sol.hyper.ess_q` and `sol.hyper.ess_τs`.

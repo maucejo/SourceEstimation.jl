@@ -56,19 +56,19 @@ The additive and multiplicative formulations give $hat(bold(u))$ and $bold(D)$, 
 
 $ lambda_g = (phi_g tau_(s,g)) / (c tau_n). $
 
-*Noise precision.* When $bold(R)$ is given, it is taken as the exact noise covariance of the data, so that the whitened noise has unit variance and $tau_n = 1$. When $bold(R)$ is not known, the hyperparameters are estimated from the data, with the weights $bold(W)_g$ of the last linear solve held fixed. In the Gaussian approximation, the prior of group $g$ is proportional to $exp(-c tau_(u,g) bold(v)_g^sf(H) bold(W)_g bold(v)_g)$, where $tau_(u,g)$ is the precision of the approximated prior, and the IR problem is its MAP estimate for $lambda_g = tau_(u,g) slash tau_n$. With flat priors $p(tau_n) = p(tau_(u,g)) prop 1$, Bayes' rule gives
+*Noise precision.* When $bold(R)$ is given, it is taken as the exact noise covariance of the data, so that the whitened noise has unit variance and $tau_n = 1$. When $bold(R)$ is not known, the hyperparameters are estimated from the data, with the weights $bold(W)_g$ of the last linear solve held fixed. In the Gaussian approximation, the prior of group $g$ is proportional to $exp(-c tau_(u,g) bold(v)_g^sf(H) bold(W)_g bold(v)_g)$, where $tau_(u,g)$ is the precision of the approximated prior, and the IR problem is its MAP estimate for $lambda_g = tau_(u,g) slash tau_n$. With $p(tau) prop 1 slash tau$ for each precision, i.e. a flat prior on its logarithm, Bayes' rule gives, for the density of $(log tau_n, log bold(tau)_u)$,
 
-$ p(tau_n, bold(tau)_u | bold(y)) prop p(bold(y) | tau_n, bold(tau)_u) = integral_bold(u) p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau)_u) space.hair d bold(u). $
+$ p(log tau_n, log bold(tau)_u | bold(y)) prop p(bold(y) | tau_n, bold(tau)_u) = integral_bold(u) p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau)_u) space.hair d bold(u). $
 
 All the distributions being normal (real or circular complex), the data follow a normal distribution of zero mean and covariance $bold(H) (bold(L)^sf(H) bold(D)_u bold(L))^(-1) bold(H)^sf(H) + tau_n^(-1) bold(I)$, with $bold(D)_u = "diag"(tau_(u,1) bold(W)_1, dots, tau_(u,G) bold(W)_G)$. The regularization parameters being known, $bold(D)_u = tau_n bold(D)$, so that this covariance is $tau_n^(-1) bold(Sigma)_y$ with $bold(Sigma)_y = bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)$, and the MAP estimate of $(tau_n, bold(tau)_u)$ reduces to the maximization over $tau_n$ of:
 
-$ log p(tau_n | bold(y)) = nu log tau_n - c tau_n Q_y + "const", quad Q_y = bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y) = bold(y)^sf(H) (bold(y) - bold(H) hat(bold(u))), $
+$ log p(log tau_n | bold(y)) = nu log tau_n - c tau_n Q_y + "const", quad Q_y = bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y) = bold(y)^sf(H) (bold(y) - bold(H) hat(bold(u))), $
 
 with $nu = N slash 2$ for $N$ real data and $nu = N$ for $N$ complex data, the determinant of $bold(Sigma)_y$ not depending on $tau_n$. The second form of $Q_y$ follows from the push-through identity: it costs a single product by $bold(H)$, and it holds even when $bold(D)$ or $bold(L)$ is singular. The first-order optimality condition gives
 
 $ hat(tau)_n = nu / (c Q_y) = N / Q_y, quad hat(tau)_(u,g) = lambda_g hat(tau)_n. $
 
-The factors $nu$ and $c$ differ between real and complex data, but their ratio is the same: $hat(tau)_n = N slash Q_y$ in both cases, $N$ counting real or complex data. The Gamma hyperprior $cal(G)(1, b)$ of the Bayesian formulation, with $b -> 0$, is flat in this limit and gives the same value.
+The factors $nu$ and $c$ differ between real and complex data, but their ratio is the same: $hat(tau)_n = N slash Q_y$ in both cases, $N$ counting real or complex data. The Bayesian formulation uses the same #link("bayesian.html#hyperpriors")[hyperpriors] and gives the same value for $b -> 0$.
 
 *Signal precisions.* The precision $tau_(u,g)$ of the approximated prior is not the precision $tau_(s,g)$ of the generalized Gaussian prior of the Bayesian formulation. Both give the same MAP estimate, $lambda_g = tau_(u,g) slash tau_n = phi_g tau_(s,g) slash (c tau_n)$, hence $hat(tau)_(s,g) = c hat(tau)_(u,g) slash phi_g$:
 

@@ -2,8 +2,8 @@
 #
 # Complete Bayesian formulation (Eq. (18)): generalized Gaussian priors of shape q_g and precision τs_g on the groups, normal likelihood of precision τn, Gamma hyperpriors on τs_g and τn, truncated Gamma hyperpriors on q_g (`shape_bounds`). At each iteration (Section 3):
 #   a. q_g  ~ p(q_g | u, τs_g) constrained HMC (non-standard full conditional, Eq. (19))
-#   b. τs_g ~ Gamma(a₀ + kM_g/q_g, b + φ_g ‖L_g u_g‖_q^q) (Eq. (20), with a₀ → 0 instead of a = 1: draws independent of the unit of u, see `HYPER_A0`)
-#   c. τn   ~ Gamma(a₀ + ν, b + c ‖y - Hu‖²) (Eq. (21), with a₀ → 0)
+#   b. τs_g ~ Gamma(a + kM_g/q_g, b + φ_g ‖L_g u_g‖_q^q) (Eq. (20), with a → 0 instead of a = 1, see `HYPER_A`)
+#   c. τn   ~ Gamma(a + ν, b + c ‖y - Hu‖²) (Eq. (21), with a → 0)
 #   d. u    ~ N(μ, (τn (Hᴴ H + Lᴴ D L))⁻¹) Gaussian approximation of the full conditional at its mode μ, computed by the IR algorithm (Eqs. (34)–(36)); D = λu W are the weights of its last linear solve, λu_g = φ_g τs_g / (c τn)
 #      (`ModeApproximation()`, default). With `ScaleMixture()` (not in the paper, 0 < q ≤ 2), step d is exact: latent precisions σᵢ of the Gaussian scale mixture representation of the generalized Gaussian prior (exponentially tilted stable; inverse Gaussian for q = 1), then u ~ N(μ_σ, (τn (Hᴴ H + Lᴴ D_σ L))⁻¹), c τn D_σ = σ.
 # Several chains (`Gibbs(; nchains)`, 4 by default) run in parallel from dispersed starting points; their draws are pooled, and their agreement is checked by the rank-normalized split R̂ (Vehtari et al. 2021).
@@ -197,7 +197,7 @@ end
 """
     solve_joint(prob, f::Bayesian{<:ARDPrior}, alg::Gibbs; R = nothing, tol = 1e-8, maxiter = 200, init = nothing)
 
-Full Bayesian inference of the element-wise model of an [`ARD`](@ref) prior (Relevance Vector Regression, Tipping, JMLR 2001): Gibbs sampler drawing, at each iteration, the element-wise precisions `τᵢ ~ Gamma(a + k/2, b + φ |vᵢ|²)` (`v = L u`; `k = 1, φ = 1/2` real, `k = 2, φ = 1` complex), the noise precision `τn` (if `Estimated()`) and `u` from its full conditional, which is exactly Gaussian, `N(μ, (τn (Hᴴ H + Lᴴ Λ L))⁻¹)` with `Λ = φ τ / (c τn)` and `μ` the corresponding weighted Tikhonov solution. All the conditionals are standard: the sampler is exact (no HMC, no Gaussian approximation).
+Full Bayesian inference of the element-wise model of an [`ARD`](@ref) prior (Relevance Vector Regression, Tipping, JMLR 2001): Gibbs sampler drawing, at each iteration, the element-wise precisions `τᵢ ~ Gamma(aᵢ + k/2, b + φ |vᵢ|²)` (flat hyperprior, `aᵢ = 1`; `v = L u`; `k = 1, φ = 1/2` real, `k = 2, φ = 1` complex), the noise precision `τn` (if `Estimated()`) and `u` from its full conditional, which is exactly Gaussian, `N(μ, (τn (Hᴴ H + Lᴴ Λ L))⁻¹)` with `Λ = φ τ / (c τn)` and `μ` the corresponding weighted Tikhonov solution. All the conditionals are standard: the sampler is exact (no HMC, no Gaussian approximation).
 
 **Inputs**
 - `prob` - `InverseProblem`: inverse problem
@@ -233,9 +233,9 @@ function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, alg::Gibbs; 
                         size(apply!(smoothing_buffer(reg.L, U0), reg.L, U0)), prior_factor(F, 2.0) / misfit_factor(F))
 end
 
-# τᵢ ~ Gamma(a + k/2, b + φ |vᵢ|²), in place (full conditional of the element-wise precisions)
+# τᵢ ~ Gamma(aᵢ + k/2, b + φ |vᵢ|²), aᵢ = 1 (`HYPER_A_ARD`), in place (full conditional of the element-wise precisions)
 function draw_elementwise_precision!(rng, τ, F::Field, V)
-    α = HYPER_A + prior_dimension(F) / 2
+    α = HYPER_A_ARD + prior_dimension(F) / 2
     φ = prior_factor(F, 2.0)
     for i in eachindex(τ, V)
         τ[i] = rand_gamma(rng, α, HYPER_B + φ * abs2(V[i]))
@@ -417,9 +417,9 @@ draw_mixture_shape(::Estimated, ::Estimated, rng, s, F, q, v, τ, bounds, adapt,
 # prior energy φ τs_g ‖L_g u_g‖_q^q is invariant. Drawing t from π(γ_t(x)) |J_t| dt/t (dt/t: Haar
 # measure of the multiplicative group) leaves the posterior invariant. With d_g the real dimension
 # of u_g (k × number of entries), M_g the number of components of v_g, |J_t| = t^{d_g - q} and,
-# from the likelihood, the prior normalization τs^{kM_g/q} and the Gamma(a₀, b) hyperprior, the
+# from the likelihood, the prior normalization τs^{kM_g/q} and the Gamma(a, b) hyperprior, the
 # density of s = log t (Haar measure ds) is
-#     log p(s) = -c τn ‖y - H u(eˢ)‖² - b τs e^{-qs} + (d_g - k M_g - q a₀) s,
+#     log p(s) = -c τn ‖y - H u(eˢ)‖² - b τs e^{-qs} + (d_g - k M_g - q a) s,
 # where ‖y - H u(t)‖² = A t² + B t + C (u(t): u with u_g scaled) is evaluated at t = 0, 1, 2. It moves u
 # and τs along the ridge of the centred parameterization, where alternating draws only creep.
 # The moves need disjoint regions u_g (one per group); otherwise they are skipped.
@@ -441,7 +441,7 @@ scale_moves(τspec, regions) = false                         # fixed signal prec
 
 Scale move of the exact Gibbs sampler ([`ScaleMixture`](@ref)): draws `t > 0` and applies `u_g → t u_g`, `τs_g → t^(-q) τs_g` (generalized Gibbs step of Liu & Sabatti, Biometrika 2000), `s = log t` being drawn by [`slice_sample`](@ref) from
 
-    log p(s) = -c τn ‖y - H u(eˢ)‖² - b τs e^(-qs) + (d_g - k M_g - q a₀) s
+    log p(s) = -c τn ‖y - H u(eˢ)‖² - b τs e^(-qs) + (d_g - k M_g - q a) s
 
 **Inputs**
 - `rng` - `AbstractRNG`: random number generator
@@ -472,7 +472,7 @@ function scale_move!(rng, U, sys, F::Field, rows, M, τ, q, τn)
     A = max((r2 - 2 * r1 + r0) / 2, 0.0)
     B = r1 - r0 - A
     k, c = prior_dimension(F), misfit_factor(F)
-    κ = k * length(Ug) - k * M - q * HYPER_A0
+    κ = k * length(Ug) - k * M - q * HYPER_A
     logp(s) = -c * τn * (A * exp(2s) + B * exp(s) + r0) - HYPER_B * τ * exp(-q * s) + κ * s
     s = slice_sample(rng, logp, 0.0, 0.5)
     U[rows, :] .= exp(s) .* Ug

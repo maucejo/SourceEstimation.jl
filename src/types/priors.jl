@@ -104,7 +104,7 @@ end
 
 Automatic Relevance Determination prior of the [`Bayesian`](@ref) formulation: one zero-mean Gaussian prior per component of `v = L u`, each with its own precision `τ_i` estimated from the data.
 
-    p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),  τ_i ~ Gamma(a, b) (φ = 1/2 real, 1 complex)
+    p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),  τ_i ~ Gamma(1, b), b → 0 (φ = 1/2 real, 1 complex)
 
 `Bayesian(ARD())` is the Relevance Vector Regression (Tipping, JMLR 2001). The prior is Gaussian component-wise, but the precisions of the irrelevant components grow without bound, so that the estimate is sparse. Unlike [`Lq`](@ref), it has no shape parameter and is not available for the additive and multiplicative formulations.
 

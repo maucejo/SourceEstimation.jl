@@ -1,9 +1,9 @@
 # Element-wise Bayesian algorithm (Relevance Vector Regression) ----------------------------
 #
 # Hierarchical model with one Gaussian prior precision per component of v = L u:
-#     p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a, b)       (φ = 1/2 real, 1 complex)
+#     p(v_i | τ_i) ∝ exp(-φ τ_i |v_i|²),   τ_i ~ Gamma(a_i, b), a_i = 1 (`HYPER_A_ARD`)   (φ = 1/2 real, 1 complex)
 # The MAP alternates the closed-form updates
-#     τ_i = (k/2 + a - 1) / (φ |v_i|² + b),   τn (if estimated),
+#     τ_i = (a_i + k/2 - 1) / (b + φ |v_i|²),   τn (if estimated),
 #     u   = (Hᴴ H + Lᴴ Λ L)⁻¹ Hᴴ y,   Λ = φ τ / (c τn) = τ / τn
 # (normal equations or Woodbury identity, see `linsolve.jl`).
 

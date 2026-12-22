@@ -38,24 +38,36 @@ prior_dimension(::ComplexField) = 2
 prior_factor(::RealField, q) = 1 / q
 prior_factor(::ComplexField, q) = one(q)
 
-# Weakly informative Gamma hyperpriors (a = 1, b → 0)
-const HYPER_A = 1.0
-const HYPER_B = 1e-18      # precision parameters
-const HYPER_BQ = 1e-4      # shape parameters
+# Hyperpriors, common to the MAP and to the Gibbs sampler except for the rate of the shapes (theory page "Bayesian regularization", section "Hyperpriors"):
+#
+#   τs_g, τn   Gamma(a, b),    a → 0   i.e. p(τ) ∝ 1/τ (Jeffreys)
+#   τᵢ (ARD)   Gamma(aᵢ, b),   aᵢ = 1  flat
+#   q_g        Gamma(a_q, b_q), a_q = 1 i.e. p(q) ∝ exp(-b_q q), truncated to `shape_bounds`
+#
+# Precisions τs_g and τn. A change of unit u → s u turns τs into s^(-q) τs: a flat hyperprior (a = 1, MSSP 2018) would multiply the prior of q by a factor s^(±q), whereas dτ/τ is invariant. The MAP maximizes the posterior density of (u, log τs, log τn, q): its updates are the modes of the Gamma full conditionals w.r.t. log τ, shape/rate. They are equal to the modes w.r.t. τ, (shape - 1)/rate, obtained with a flat hyperprior: the MAP of MSSP 2019 (a = 1) is unchanged.
+const HYPER_A = 0.0
 
-# Precisions τs_g and τn of the Gibbs sampler: a → 0, i.e. p(τ) ∝ 1/τ (Jeffreys) instead of the flat hyperprior (a = 1) of MSSP 2018. A change of unit u → s u turns τs into s^(-q) τs: a flat hyperprior then multiplies the prior of q by a factor s^(±q), whereas dτs/τs is invariant, so that the draws of the shapes do not depend on the unit of u. The exponent of τn does not depend on q: its hyperprior is only chosen for consistency, the updates of the MAP (a = 1) maximizing the same posterior w.r.t. log τs and log τn.
-const HYPER_A0 = 0.0
+# Rate b of all the precisions. It is relative: the Bayesian problems are solved in normalized units (`scaling.jl`), in which the mean power P = ‖y‖²/N of the (whitened) data is 1, so that b = 1e-10 stands for 1e-10 P in the units of the data (same convention as the noise estimation of StructuralVibration.jl).
+const HYPER_B = 1e-10
+
+# Element-wise precisions of the ARD prior: flat hyperprior (Tipping, JMLR 2001, takes a → 0 instead, i.e. uniform in log τᵢ; the MAP updates are the same). There is no shape to estimate, hence no dependence on the unit of u to remove, and with 1/τᵢ the posterior median of the Gibbs sampler is no longer sparse. The MAP updates are the modes w.r.t. τᵢ.
+const HYPER_A_ARD = 1.0
+
+# Shapes q_g. The rate is the only difference between the two algorithms: almost flat for the MAP, for which a larger rate degrades the reconstruction of distributed regions; b_q = 1 for the Gibbs sampler (mild preference for sparse shapes), which explores the whole posterior and would otherwise visit its second mode, near q = 2, for sparse sources.
+const HYPER_AQ = 1.0
+const HYPER_BQ_MAP = 1e-4
+const HYPER_BQ_GIBBS = 1.0
 
 shape(t::Lq) = t.q
 shape(t::NormTerm) =
     throw(ArgumentError("the Bayesian formulation requires Lq terms (generalized Gaussian priors), got $(typeof(t))"))
 
 """
-    shape_objective(F, q, τ, logabs, M)
+    shape_objective(F, q, τ, logabs, M, bq = HYPER_BQ_MAP)
 
 Negative log full conditional of the shape parameter `q` of a group:
 
-    M log Γ(k/q) - (kM/q) log(φ τ) - (a + M - 1) log q + b q + φ τ Σ|vᵢ|^q
+    M log Γ(k/q) - (kM/q) log(φ τ) - (a_q + M - 1) log q + b_q q + φ τ Σ|vᵢ|^q
 
 with `k = 1`, `φ = 1/q` (real) or `k = 2`, `φ = 1` (complex).
 
@@ -65,15 +77,16 @@ with `k = 1`, `φ = 1/q` (real) or `k = 2`, `φ = 1` (complex).
 - `τ` - `Real`: precision of the group
 - `logabs` - `AbstractVector{<:Real}`: `log|vᵢ|` of the non-zero components of the group
 - `M` - `Integer`: number of components of the group
+- `bq` - `Real`: rate of the hyperprior of `q` (`HYPER_BQ_MAP` for the MAP, `HYPER_BQ_GIBBS` for the Gibbs sampler)
 
 **Outputs**
 - `J` - `Real`: value of the objective
 """
-function shape_objective(F::Field, q, τ, logabs, M)
+function shape_objective(F::Field, q, τ, logabs, M, bq = HYPER_BQ_MAP)
     k, φ = prior_dimension(F), prior_factor(F, q)
     s = sum(x -> exp(q * x), logabs; init = 0.0)
-    return M * loggamma(k / q) - (k * M / q) * log(φ * τ) - (HYPER_A + M - 1) * log(q) +
-           HYPER_BQ * q + φ * τ * s
+    return M * loggamma(k / q) - (k * M / q) * log(φ * τ) - (HYPER_AQ + M - 1) * log(q) +
+           bq * q + φ * τ * s
 end
 
 """
@@ -100,7 +113,7 @@ end
 """
     signal_precision(F, v, q)
 
-Mode of the full conditional of the precision of a group.
+Mode, with respect to `log τs`, of the full conditional `Gamma(a + k M / q, b + φ Σ|vᵢ|^q)` of the precision of a group.
 
 **Inputs**
 - `F` - `Field`: `RealField()` or `ComplexField()`
@@ -108,17 +121,17 @@ Mode of the full conditional of the precision of a group.
 - `q` - `Real`: shape parameter of the group
 
 **Outputs**
-- `τs` - `Real`: signal precision `(k M / q + a - 1) / (φ Σ|vᵢ|^q + b)` (`k = 1, φ = 1/q`
+- `τs` - `Real`: signal precision `(a + k M / q) / (b + φ Σ|vᵢ|^q)` (`k = 1, φ = 1/q`
   real, `k = 2, φ = 1` complex)
 """
 signal_precision(F::Field, v, q) =
-    (prior_dimension(F) * length(v) / q + HYPER_A - 1) /
-    (prior_factor(F, q) * sum(x -> abs(x)^q, v) + HYPER_B)
+    (HYPER_A + prior_dimension(F) * length(v) / q) /
+    (HYPER_B + prior_factor(F, q) * sum(x -> abs(x)^q, v))
 
 """
     noise_precision(F, N, r2)
 
-Mode of the full conditional of the noise precision.
+Mode, with respect to `log τn`, of the full conditional `Gamma(a + ν, b + c r2)` of the noise precision.
 
 **Inputs**
 - `F` - `Field`: `RealField()` or `ComplexField()`
@@ -126,16 +139,16 @@ Mode of the full conditional of the noise precision.
 - `r2` - `Real`: squared (whitened) data misfit `‖y - Hu‖²`
 
 **Outputs**
-- `τn` - `Real`: noise precision `(ν + a - 1) / (c r2 + b)` (`ν = N/2, c = 1/2` real,
+- `τn` - `Real`: noise precision `(a + ν) / (b + c r2)` (`ν = N/2, c = 1/2` real,
   `ν = N, c = 1` complex)
 """
 noise_precision(F::Field, N, r2) =
-    (noise_exponent(F, N) + HYPER_A - 1) / (misfit_factor(F) * r2 + HYPER_B)
+    (HYPER_A + noise_exponent(F, N)) / (HYPER_B + misfit_factor(F) * r2)
 
 """
     elementwise_precision(F, V)
 
-Mode of the full conditional of the precision of each component of `V`, for a Gaussian prior
+Mode, with respect to `τᵢ`, of the full conditional `Gamma(aᵢ + k/2, b + φ |vᵢ|²)` of the precision of each component of `V`, for a Gaussian prior
 (`q = 2`) with one precision per component (element-wise Bayesian model).
 
 **Inputs**
@@ -143,16 +156,16 @@ Mode of the full conditional of the precision of each component of `V`, for a Ga
 - `V` - `AbstractArray`: components `L u`
 
 **Outputs**
-- `τ` - `Array{<:Real}`: precisions `(k/2 + a - 1) / (φ |vᵢ|² + b)`, with the layout of `V`
-  (`1/(|vᵢ|² + 2b)` real, `a/(|vᵢ|² + b)` complex)
+- `τ` - `Array{<:Real}`: precisions `(aᵢ + k/2 - 1) / (b + φ |vᵢ|²)`, with the layout of `V`
+  (`1/(|vᵢ|² + 2b)` real, `1/(|vᵢ|² + b)` complex, `aᵢ = 1`)
 """
 function elementwise_precision(F::Field, V)
     return elementwise_precision!(similar(V, real(eltype(V))), F, V)
 end
 
-# In-place version: τ .= (k/2 + a - 1) / (φ |v|² + b)
+# In-place version: τ .= (aᵢ + k/2 - 1) / (b + φ |v|²)
 function elementwise_precision!(τ, F::Field, V)
     k, φ = prior_dimension(F), prior_factor(F, 2.0)
-    @. τ = (k / 2 + HYPER_A - 1) / (φ * abs2(V) + HYPER_B)
+    @. τ = (HYPER_A_ARD + k / 2 - 1) / (HYPER_B + φ * abs2(V))
     return τ
 end

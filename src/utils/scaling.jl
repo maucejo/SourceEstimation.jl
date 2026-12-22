@@ -1,6 +1,6 @@
 # Normalized units of the Bayesian solvers ---------------------------------------------------------
 #
-# The hyperpriors of the Bayesian model (Gamma(1, b → 0) on the precisions, `bayes.jl`) have a dimension: a fixed b is negligible or dominant depending on the units of the data and of the unknown (‖y - Hu‖² ≪ b for small signals, |vᵢ|² ≪ b for the element-wise precisions), and the full conditional of a shape q_g given τs_g depends on the unit of u, the dimension of τs_g being that of |u|^(-q_g). The Bayesian problems are therefore solved in normalized units,
+# The hyperpriors of the Bayesian model (Gamma laws of rate b → 0 on the precisions, `bayes.jl`) have a dimension: a fixed b is negligible or dominant depending on the units of the data and of the unknown (‖y - Hu‖² ≪ b for small signals, |vᵢ|² ≪ b for the element-wise precisions), and the full conditional of a shape q_g given τs_g depends on the unit of u, the dimension of τs_g being that of |u|^(-q_g). The Bayesian problems are therefore solved in normalized units,
 #
 #     y = s_y y′,   u = s_u u′,   H = (s_y / s_u) H′,
 #

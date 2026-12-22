@@ -36,9 +36,11 @@ end
 end
 
 @testset "Element-wise Bayesian (RVR)" begin
-    # reference: direct port of the original RVR implementation
-    function rvr_ref(A, b, λ0)
-        α, β, tol, maxit = 1.0, 1e-18, 1e-8, 200
+    # reference: direct port of the original RVR implementation, with the rate β of the hyperprior equal to that of the package, given in normalized units (1/(|v|² + 2b) for real data, 1/(|v|² + b) for complex data)
+    IP = SourceEstimation
+    rate(H, y) = (eltype(H) <: Real ? 2 : 1) * IP.HYPER_B * IP.normalization(IP.linear_cache(InverseProblem(H, y)), Estimated()).u^2
+    function rvr_ref(A, b, λ0, β = rate(A, b))
+        α, tol, maxit = 1.0, 1e-8, 200
         Atb, AtA = A'b, A'A
         X0 = (AtA + λ0 * I) \ Atb
         X, Λ = copy(X0), Diagonal(zeros(size(A, 2)))

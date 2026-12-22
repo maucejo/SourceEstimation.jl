@@ -80,8 +80,19 @@ end
     IP = SourceEstimation
     la = log.(abs.(randn(Xoshiro(4), 20)))
     J(F, q, a) = IP.collapsed_shape_objective(F, q, la .+ log(a), 20)
-    for F in (IP.RealField(), IP.ComplexField()), a in (1e-3, 1e3)
+    for F in (IP.RealField(), IP.ComplexField()), a in (1e2, 1e4)      # b ≪ Σ|vᵢ|^q
         Δ = [J(F, q, a) - J(F, q, 1) for q in (0.1, 0.5, 1.0, 2.0)]
         @test all(≈(Δ[1]; rtol = 1e-8), Δ)
+    end
+end
+
+@testset "Noiseless data: rate b of the hyperpriors relative to the power of the data" begin
+    H = beam_frf(1000.0; ny = 30, nu = 25)
+    y = H[:, 8]
+    for prior in (Lq(1.0), ARD()), a in (1.0, 2.0^-20)
+        s = solve(InverseProblem(H, a * y), Bayesian(prior))
+        @test s.converged && norm(s.u - a * I[1:25, 8]) < 1e-4 * a
+        # residual ≪ b: τn = N / b, b = HYPER_B ‖y‖² / N
+        @test s.hyper.τn ≈ 30^2 / (SourceEstimation.HYPER_B * norm(a * y)^2) rtol = 1e-2
     end
 end
