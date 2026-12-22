@@ -361,6 +361,58 @@ On the two point forces, the two medians are almost identical. On the mixed exci
 
 The posterior median is not a sparse estimate, though: the median of a sparsity-promoting posterior spreads over the components that the data do not determine, unlike its MAP. With the shape fixed at $q = 1$ (extended formulation), whose prior is not sparse enough for these two point forces, the exact median can thus be far from the reference. Use `ScaleMixture()` to get exact credible intervals and an unbiased posterior of the hyperparameters, and the MAP for a sparse point estimate.
 
+== Which algorithm for a mixed excitation? <mixed-choice>
+
+A single realization of the noise does not tell which method to prefer. The mixed excitation is reconstructed again for 64 realizations, with the shapes either estimated or fixed, by the MAP and by both samplers. This code is not run when the page is built, because of its cost (about one minute with 14 threads, more than ten with a single one):
+
+```julia
+#| eval: false
+σ2 = noise_variance(y02, 30)
+noise(k) = sqrt(σ2) * randn(Xoshiro(k), ComplexF64, length(y02))
+priors(q) = Groups(setdiff(1:31, 17:29) => Lq(q), 17:29 => Lq(2.0))
+shapes = ["estimated" => Bayesian(priors(1.0)),
+          "fixed, (1, 2)" => Bayesian(priors(1.0); q = Fixed()),
+          "fixed, (0.5, 2)" => Bayesian(priors(0.5); q = Fixed())]
+algorithms(k) = (MAP(),
+                 Gibbs(nsamples = 5000, burnin = 2000, nchains = 1, rng = Xoshiro(k)),
+                 Gibbs(u_step = ScaleMixture(), nsamples = 2500, burnin = 2500, thin = 8, nchains = 2, rng = Xoshiro(k)))
+
+errors = zeros(3, 3, 64)                              # shapes × algorithms × noises
+Threads.@threads for k in 1:64
+    p = InverseProblem(H, y02 + noise(k))
+    for (i, (_, f)) in enumerate(shapes), (j, a) in enumerate(algorithms(k))
+        errors[i, j, k] = relative_error(uref2, solve(p, f, a; R = σ2 * I))
+    end
+end
+```
+
+The table gives the median of the relative error, the interval containing 80 % of the errors (10 % and 90 % quantiles) and the number of failures, i.e. of errors larger than 50 %.
+
+#html.elem("div", attrs: (class: "se-table se-table-center"))[#table(
+  columns: 5,
+  align: center,
+  table.header([*Shapes*], [*Algorithm*], [*Median error*], [*80 % of the errors*], [*Failures*]),
+  [estimated], [`MAP()`], [14 %], [9–26 %], [6 / 64],
+  [estimated], [`ModeApproximation()`], [65 %], [33–86 %], [49 / 64],
+  [estimated], [`ScaleMixture()`], [17 %], [11–27 %], [0 / 64],
+  [fixed, $(1, 2)$], [`MAP()`], [18 %], [13–24 %], [0 / 64],
+  [fixed, $(1, 2)$], [`ModeApproximation()`], [20 %], [13–29 %], [0 / 64],
+  [fixed, $(1, 2)$], [`ScaleMixture()`], [40 %], [33–51 %], [7 / 64],
+  [fixed, $(0.5, 2)$], [`MAP()`], [14 %], [9–20 %], [1 / 64],
+  [fixed, $(0.5, 2)$], [`ModeApproximation()`], [16 %], [10–27 %], [1 / 64],
+  [fixed, $(0.5, 2)$], [`ScaleMixture()`], [19 %], [13–27 %], [0 / 64],
+)]
+
+- With estimated shapes, the MAP is the most accurate in most cases, but it fails for some realizations. The exact draws are slightly less accurate and never fail here: the shape of the distributed region does not collapse. `ModeApproximation()` fails most of the time.
+- With suitable fixed shapes, the exact draws do not improve the reconstruction. The remaining error lies mostly in the distributed region, which the data do not fully determine: a better sampler adds no information.
+- With $q = 1$ fixed for the point force, the exact median is worse than the approximate one. The posterior spreads the force over the neighbouring points, as explained above. The approximation keeps the draws close to the mode, which helps the reconstruction here, but it is not the exact posterior.
+
+In practice, for a mixed excitation:
+
+- if the location of the distributed region is known, fix the shapes and use the MAP, which is accurate and rarely fails;
+- if the shapes are unknown, compare the MAP with `Gibbs(u_step = ScaleMixture())`: a large difference between both reveals a failure of the MAP;
+- for credible intervals with estimated shapes, use `Gibbs(u_step = ScaleMixture())`.
+
 = Element-wise prior (ARD)
 
 With the element-wise Gaussian prior `ARD`, each component has its own precision $tau_(s i)$. All the full conditionals are then standard distributions (Gamma for the precisions, Gaussian for $bold(u)$): the sampler is exact, and faster since no reweighting is needed. The chain starts by default from the relevance vector regression (the MAP of `Bayesian(ARD())`).
@@ -414,7 +466,7 @@ Below 300 Hz, no method separates the two forces. Above, the chains started from
 
 - Run the MAP first: it is much cheaper, and its hyperparameters tell what to expect from the chain.
 - Keep several chains (default `nchains = 4`, with as many Julia threads) and check `sol.converged` ($hat(R) < 1.01$), the effective sample sizes and the traces of `sol.posterior` before using the draws. A few hundred effective draws are enough for medians and 95 % intervals.
-- Fix the shapes of distributed regions (`q = Fixed()`), or sample them with exact draws of the sources (`Gibbs(u_step = ScaleMixture())`) and long chains.
+- For distributed regions, fix the shapes (`q = Fixed()`) when they are known, the MAP being then sufficient for the reconstruction. Otherwise, sample them with exact draws of the sources (`Gibbs(u_step = ScaleMixture())`) and long chains (see the #link(<mixed-choice>)[comparison] on a mixed excitation).
 - Start the chains from a solution consistent with the prior (`init`, or one per chain), and lengthen `burnin` and `nsamples` when $hat(R)$ or the Geweke z-scores are large.
 - `thin` reduces the memory taken by the chains of $bold(u)$, of size `nu × ns × (nchains × nsamples)`, without improving the estimates.
 
