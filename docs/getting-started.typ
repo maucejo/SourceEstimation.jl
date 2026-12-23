@@ -61,7 +61,7 @@ The whole public API is reduced to one verb, `solve`, and four families of types
   [Algorithm], [`IR`, `MAP`], [how the problem is solved (optional: a default is chosen)],
 )
 
-The regularization parameter of the additive formulation is either fixed or chosen by a rule: `LCurve()`, `GCV()` or `BayesEstimator()`. The multiplicative and Bayesian formulations select it automatically.
+The regularization parameter of the additive formulation is either fixed or chosen by a rule, e.g. `LCurve()` (default), `GCV()`, or `Discrepancy()` when the noise level is known (see the #link("theory/regularization.html#parameter-choice")[list of the rules]). The multiplicative and Bayesian formulations select it automatically.
 
 = Your first reconstruction
 

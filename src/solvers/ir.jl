@@ -24,7 +24,7 @@ Regularization parameter(s) at the next IR iteration (dispatch on the formulatio
 """
 regularization_parameter(f::Additive{<:Any,<:Real}, sys, R, U, W, P) = f.λ
 regularization_parameter(f::Additive{<:Any,<:AbstractVector}, sys, R, U, W, P) = f.λ
-regularization_parameter(f::Additive{<:Any,<:ParameterChoice}, sys, R, U, W, P) = select_parameter(f.λ, sys.c, R.L, W)
+regularization_parameter(f::Additive{<:Any,<:ParameterChoice}, sys, R, U, W, P) = select_parameter(spectral_rule(f.λ, R, U, W), sys.c, R.L, W)
 
 # OMR: α = ‖y - Hu‖² / Σ_g R_g
 regularization_parameter(::Multiplicative{<:Any,SumCoupling}, sys, R, U, W, P) = residual_norm2!(sys, U) / sum(P)
@@ -142,6 +142,7 @@ starting_point(init, c) = init
 starting_point(U::AbstractMatrix, c) = Matrix{eltype(c)}(reshape(U, c.nu, c.ns))
 
 default_init(f::Additive) = f.λ
+default_init(::Additive{<:RegularizationTerm,SCurve}) = Heuristic()   # the level is that of the ℓq term, not of the Tikhonov solution
 default_init(::Additive{<:RegularizationTerm,<:AbstractVector}) = LCurve()
 default_init(::Multiplicative) = Heuristic()
 
@@ -188,11 +189,17 @@ end
 function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init)
     sys = linear_system(c, reg.L)
     st = ir_fixed_point(f, sys, reg, init; tol, maxiter)
-    hyper = fixed_point_hyperparameters(τnspec, c, reg, st.λ, st.U)
+    hyper = with_rule_status(fixed_point_hyperparameters(τnspec, c, reg, st.λ, st.U), selection_status(f, c, reg, st.U, st.W))
     Q, post = posterior_output(request, c, reg.L, st.D, hyper.τn)
     return InverseSolution(output_shape(prob, st.U), st.λ, hyper,
                            length(st.history), st.converged, st.history, Q, post)
 end
+
+# Rules that may have no solution: status in `hyper.rule_satisfied` (warning displayed by `solve`, solvers/strategy.jl)
+selection_status(f::Formulation, c, reg, U, W) = nothing
+selection_status(f::Additive, c, reg, U, W) = rule_satisfied(f.λ, c, reg, U, W)
+with_rule_status(hyper, ::Nothing) = hyper
+with_rule_status(hyper, status::Bool) = (; hyper..., rule_satisfied = status)
 
 # Hyperparameters at the fixed point, λ being known
 #

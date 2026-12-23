@@ -15,11 +15,13 @@ Spectral description of `min ‖y - Hu‖² + λ ‖W^{1/2} L u‖²` used by th
   - `β2`: squared Fourier coefficients `|Uᴴ y|²` of these components
   - `δ0`: part of `‖y‖²` outside the range of `H`
   - `nfree`: number of unregularized components (null space of `L`)
+  - `nreg`: number of regularized components of the unknown (rank of `L`), including those without effect on the data
+  - `factor`: factor of the quadratic forms in the Gaussian densities (1/2 for real data, 1 for complex data)
 """
 function spectrum(c::DenseCache, ::IdentitySmoothing, W::AbstractMatrix{<:Real})
     F = svd(c.H ./ transpose(sqrt.(vec(W))))
     β = F.U' * c.y
-    return (γ = F.S, β2 = abs2.(β), δ0 = max(sum(abs2, c.y) - sum(abs2, β), 0.0), nfree = 0)
+    return (γ = F.S, β2 = abs2.(β), δ0 = max(sum(abs2, c.y) - sum(abs2, β), 0.0), nfree = 0, nreg = size(c.H, 2), factor = misfit_factor(field(eltype(c))))
 end
 
 function spectrum(c::DenseCache{T}, S::MatrixSmoothing, W::AbstractMatrix{<:Real}) where {T}
@@ -29,10 +31,10 @@ function spectrum(c::DenseCache{T}, S::MatrixSmoothing, W::AbstractMatrix{<:Real
     β = view(F.U, :, 1:ncomp)' * c.y
     reg = (F.k + 1):ncomp
     return (γ = F.alpha[reg] ./ F.beta[reg], β2 = abs2.(β[reg]),
-            δ0 = max(sum(abs2, c.y) - sum(abs2, β), 0.0), nfree = F.k)
+            δ0 = max(sum(abs2, c.y) - sum(abs2, β), 0.0), nfree = F.k, nreg = F.l, factor = misfit_factor(field(T)))
 end
 
 function spectrum(c::BlockCache, S::SmoothingOperator, W::AbstractMatrix{<:Real})
     parts = [spectrum(c.blocks[j], S, view(W, :, j:j)) for j in 1:c.ns]
-    return (γ = reduce(vcat, [p.γ for p in parts]), β2 = reduce(vcat, [p.β2 for p in parts]), δ0 = sum(p.δ0 for p in parts), nfree = sum(p.nfree for p in parts))
+    return (γ = reduce(vcat, [p.γ for p in parts]), β2 = reduce(vcat, [p.β2 for p in parts]), δ0 = sum(p.δ0 for p in parts), nfree = sum(p.nfree for p in parts), nreg = sum(p.nreg for p in parts), factor = first(parts).factor)
 end

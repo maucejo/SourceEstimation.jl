@@ -85,3 +85,51 @@ function grid_minimize(f, grid)
     x, fx = brent(g, a, b)
     return fx < vals[i] ? x : grid[i]
 end
+
+"""
+    interior_minimum(f, grid)
+
+Lowest interior local minimum of `f` over a grid, refined by [`brent`](@ref). The bounds of the grid are not local minima.
+
+**Inputs**
+- `f` - `Function`: function of one real variable
+- `grid` - `AbstractVector{<:Real}`: sorted search grid
+
+**Outputs**
+- `x` - `Real`: minimizer, `NaN` if there is no interior minimum
+"""
+function interior_minimum(f, grid)
+    vals = f.(grid)
+    best, fbest = NaN, Inf
+    for i in (firstindex(grid) + 1):(lastindex(grid) - 1)
+        vals[i] < vals[i - 1] && vals[i] <= vals[i + 1] && vals[i] < fbest || continue
+        x, fx = brent(f, grid[i - 1], grid[i + 1])
+        best, fbest = fx < vals[i] ? (x, fx) : (grid[i], vals[i])
+    end
+    return best
+end
+
+"""
+    bisect(f, a, b; atol = 1e-12, maxiter = 100)
+
+Root of `f` on `[a, b]` by bisection, `f(a)` and `f(b)` having opposite signs.
+
+**Inputs**
+- `f` - `Function`: function of one real variable
+- `a`, `b` - `Real`: bounds of the search interval
+- `atol` - `Real`: absolute tolerance on the root
+- `maxiter` - `Integer`: maximum number of iterations
+
+**Outputs**
+- `x` - `Real`: root
+"""
+function bisect(f, a, b; atol = 1e-12, maxiter = 100)
+    a, b = float(a), float(b)
+    positive = f(a) > 0
+    for _ in 1:maxiter
+        b - a <= atol && break
+        x = (a + b) / 2
+        (f(x) > 0) == positive ? (a = x) : (b = x)
+    end
+    return (a + b) / 2
+end

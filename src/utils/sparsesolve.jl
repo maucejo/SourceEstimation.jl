@@ -164,7 +164,7 @@ residual_norm2(c::SparseCache, U) = sum(abs2, c.y - c.H * vec(U))
 marginal_quadratic(c::SparseCache, U) = real(dot(c.y, c.y - c.H * vec(U)))
 
 spectrum(c::SparseCache, S::SmoothingOperator, W::AbstractMatrix{<:Real}) =
-    throw(ArgumentError("the parameter choice rules (L-curve, GCV, Bayesian estimator) need the SVD of H, which is not available for sparse operators: use a fixed λ, the multiplicative or Bayesian formulations, and `init = Heuristic()` or a number"))
+    throw(ArgumentError("the parameter choice rules (L-curve, GCV, discrepancy principle…) need the SVD of H, which is not available for sparse operators: use a fixed λ, the multiplicative or Bayesian formulations, and `init = Heuristic()` or a number"))
 
 """
     normest(apply, apply_adjoint, x0; tol = 1e-6, maxiter = 100)

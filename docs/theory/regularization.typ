@@ -24,7 +24,7 @@ Both share the same regularization terms and the same #link("algorithms.html")[c
   columns: (auto, 1fr, 1fr),
   align: left,
   table.header([], [*Additive*], [*Multiplicative*]),
-  [Regularization parameter], [fixed, or selected by a rule (L-curve, GCV, Bayesian estimator)], [adaptive, updated at each iteration from the residual and the penalty, no user input],
+  [Regularization parameter], [fixed, or selected by a #link(<parameter-choice>)[rule] (L-curve, GCV, discrepancy principle, #sym.dots)], [adaptive, updated at each iteration from the residual and the penalty, no user input],
   [Several groups], [a common parameter, or one fixed parameter per group (multi-parameter regularization)], [a common adaptive parameter (sum of the penalties, OMR), or one per group (product of the penalties, MPMR)],
   [Scaling of $cal(R)$], [changes the solution (to be compensated by $lambda$)], [no effect on the solution],
   [Quadratic terms], [closed-form solution, single linear solve], [iterative resolution],
@@ -144,6 +144,71 @@ All the rules work on the spectral description of the weighted quadratic problem
 / Bayesian estimator (`BayesEstimator()`): maximizes the marginal posterior of the regularization parameter, i.e. minimizes @Pereira2015
   $ J_"MAP" (lambda) = sum_(i=1)^N log(gamma_i^2 + lambda) + (N - 2) log hat(alpha)(lambda), quad hat(alpha)(lambda) = 1/N sum_(i=1)^N (|beta_i|^2) / (gamma_i^2 + lambda), $
   where $N$ is the number of data and $hat(alpha)$ the most probable variance of the prior. For an over-determined problem, the components of the data outside the range of $bold(H)$ have a zero singular value ($gamma_i = 0$): they only contain noise and help to determine its level, hence $lambda$. The components left unregularized by $bold(L)$ (null space) are excluded from the sums and from $N$.
+
+/ U-curve (`UCurve()`): minimizes the sum of the inverses of the residual and of the solution norms @KrawczykStando2007
+  $ U(lambda) = 1 / (rho(lambda)) + 1 / (gamma_1^2 xi(lambda)), quad rho = norm(bold(y) - bold(H space.hair u)_lambda)_2^2, quad xi = norm(bold(W)^(1 slash 2) bold(L u)_lambda)_2^2. $
+  The factor $gamma_1^2$, absent from the original paper, amounts to normalizing $bold(H)$ to a unit largest singular value: without it, the two terms have different units and the selected solution depends on them. The original paper locates the parameter by the curvature of $U$ near its left vertical branch; the result then depends on the scale of the plot, which is not specified: in linear scale, the curvature gives almost the same parameter as the minimum, and in logarithmic scale, the first maximum on the left is unstable at high noise levels. The minimum is therefore used here. It is reached for $rho = gamma_1 sqrt(lambda) space.hair xi$, a condition that does not involve the noise level: the rule over-regularizes, all the more as the noise is low.
+
+/ Regińska's criterion (`Reginska(μ = 1.0)`): minimizes the product @Reginska1996
+  $ Psi_mu (lambda) = rho(lambda) space.hair xi(lambda)^mu, quad mu > 0. $
+  The minimum is the point of the L-curve in logarithmic scale whose tangent has a slope $-1 slash mu$, and verifies $lambda = mu space.hair rho slash xi$. For $mu = 1$ and quadratic terms, it is a fixed point of the #link(<multiplicative-formulations>)[multiplicative regularization].
+
+/ Bayesian L-curve (`BayesianLCurve()`): gives a statistical meaning to the L-curve @Antoni2023. It is described in a #link(<bayesian-l-curve>)[dedicated section].
+
+/ Morozov discrepancy principle (`Discrepancy(τ = 1.0)`): the largest parameter for which the residual does not exceed the noise level @Bauer2011
+  $ norm(bold(y) - bold(H space.hair u)_lambda)_bold(R)^2 = tau^2 m, $
+  where $m$ is the number of data, i.e. the expected value of $norm(bold(n))_bold(R)^2$, and $tau >= 1$ a safety factor. The residual increases with $lambda$: the solution is unique and is computed by bisection.
+
+/ UPRE (`UPRE()`): minimizes an unbiased estimate of the predictive risk $op("E") norm(bold(H)(bold(u)_lambda - bold(u)))^2 slash m$ @Lin2008. For whitened data (unit noise variance),
+  $ P(lambda) = 1/m norm(bold(y) - bold(H space.hair u)_lambda)_bold(R)^2 + 2/m op("tr")(bold(H H)_lambda^sharp) - 1. $
+
+/ S-curve (`SCurve(level)`): the parameter for which the regularization term of the solution is equal to a level known a priori, $cal(R)(bold(L u)_lambda) = S$ @Kolehmainen2012 @Hamalainen2013. The level comes from a reference source, a previous reconstruction or an order of magnitude. The regularization term decreases with $lambda$: the equation is solved by bisection. With non-quadratic terms, the level is converted at each iteration into a value of $xi$, so that it is reached exactly at convergence.
+
+The U-curve, Regińska's criterion and the Bayesian L-curve (criteria $J_1$ and $J_2$) are defined by an *interior* local minimum: $rho space.hair xi^mu$, for instance, tends to zero when $lambda -> infinity$, so that its global minimum is meaningless. This interior minimum may not exist, in particular for under-determined problems: the parameter of the L-curve is then used, and `solve` displays a warning. Likewise, the noise level of the discrepancy principle or the level of the S-curve may be out of reach. In both cases, `sol.hyper.rule_satisfied` is `false`.
+
+=== Which rule to choose?
+
+#table(
+  columns: (auto, auto, 1fr),
+  align: left,
+  table.header([*Available information*], [*Rules*], [*Remarks*]),
+  [Noise covariance `R`], [`Discrepancy`, `UPRE`], [the discrepancy principle is reliable if the noise level is accurate, and sensitive to its underestimation @Bauer2011; `UPRE` behaves like `GCV`, whose criterion does not need the noise level],
+  [Level of the solution], [`SCurve`], [as reliable as the level],
+  [None], [`LCurve`, `GCV`, `BayesEstimator`, `UCurve`, `Reginska`, `BayesianLCurve`], [the rules based on the L-curve may fail for low noise levels or very smooth solutions @Bauer2011 @Antoni2023; the U-curve tends to over-regularize; `GCV` (and `UPRE`) may occasionally select a much too small parameter. Compare several rules in case of doubt],
+)
+
+=== Bayesian L-curve <bayesian-l-curve>
+
+The noise and prior precisions $tau_n$ and $tau_s$ are considered as nuisance parameters and integrated out @Antoni2023. The negative logarithms of the resulting marginal distributions define the two branches of an L-curve:
+
+$ zeta(lambda) = -log Phi_n (c T; c m), quad eta(lambda) = -log Phi_s (c space.hair U; c K), quad Phi(x; n) = integral_0^infinity tau^n e^(-tau x) p(tau) dif tau, $
+
+where $T$ and $U$ are the squared norms $rho$ and $xi$ in normalized units (data with a unit mean square, $gamma_1 = 1$), $K$ is the number of regularized components (rank of $bold(L)$) and $c = 1 slash 2$ for real data, $1$ for complex data. Contrary to the usual L-curve, the dimensions of the problem are taken into account. The *hyperprior* $p(tau)$ defines the scale of the curve (option `prior`):
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  align: left,
+  table.header([*Hyperprior*], [*Branch, up to a constant*], [*Remarks*]),
+  [`GammaPrior()`], [$(alpha + n) log(beta + x)$], [default, with $alpha = beta = 0$ (Jeffreys): logarithmic scale. A positive rate $beta_n$ prevents $lambda$ from collapsing at low noise levels],
+  [`InverseGammaPrior()`], [$(n - alpha)/2 log x - log K_(n - alpha)(2 sqrt(beta x))$], [$K_nu$: modified Bessel function of the second kind],
+  [`SquareRootPrior(τn, τs)`], [$2 sqrt(n tau x)$], [square-root scale, $tau$ being a guess value of the precision],
+)
+
+The corner is located by one of four *criteria* (option `criterion`), the primes denoting the derivatives with respect to $log lambda$:
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  align: left,
+  table.header([*Criterion*], [*Definition*], [*Interpretation*]),
+  [`MarginalMAP()`], [minimum of $J_1 = zeta + eta$], [default: most probable solution; tangent of slope $-1$],
+  [`MaximumCurvature()`], [maximum of $kappa = (zeta' eta'' - zeta'' eta') slash (zeta'^2 + eta'^2)^(3 slash 2)$], [geometric corner],
+  [`MinimumSpeed()`], [minimum of $J_2 = zeta'^2 + eta'^2$], [solution the least sensitive to $lambda$],
+  [`MaximumAngularSpeed()`], [maximum of $J_3 = (zeta' eta'' - zeta'' eta') slash (zeta'^2 + eta'^2)$], [parameter the least sensitive to the relative weight of the branches],
+)
+
+With the default options, $J_1 prop m log rho + K log xi$: this is Regińska's criterion with $mu = K slash m$, and $lambda = K rho slash (m xi)$. The three other criteria involve derivatives and fluctuate more with $lambda$. For non-quadratic terms, the curve is that of the weighted problem of each iteration; with Jeffreys hyperprior, the result is that of the generalized Gaussian prior, $lambda = 2 K rho slash (q space.hair m space.hair cal(R)(bold(L u)))$ up to the damping of the weights.
+
+=== Initialization rules
 
 Two rules are only used to *initialize* the iterative algorithms, including those of the multiplicative formulations (keyword `init` of `solve`):
 

@@ -54,6 +54,11 @@ The package provides the following features:
     - L-curve
     - Generalized Cross Validation (GCV)
     - Bayesian estimator
+    - U-curve
+    - Regińska's criterion
+    - Bayesian L-curve (four criteria, three hyperpriors)
+    - Morozov discrepancy principle and Unbiased Predictive Risk Estimator (UPRE), for a known noise level
+    - S-curve, for a known level of the solution
     - Heuristic (initialization)
 
 ### Resolution algorithms

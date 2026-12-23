@@ -59,7 +59,7 @@ function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, prec
 end
 
 # Initial single-parameter solution, in normalized units: parameters of the Tikhonov solution and of the IR fixed point started from it. L-curve by default, heuristic value for sparse operators (no SVD available); the value given by the user is that of the original problem, whose conversion depends on the shape of each group.
-map_init(rule::ParameterChoice, c, reg, s) = (rule, rule)
+map_init(rule::ParameterChoice, c, reg, s) = (normalized_parameter(rule, s), normalized_parameter(rule, s))
 map_init(::Nothing, c, reg, s) = (LCurve(), LCurve())
 function map_init(::Nothing, c::SparseCache, reg, s)
     λ = select_parameter(Heuristic(), c, reg.L, ones(real(eltype(c)), reg.nout, c.ns))

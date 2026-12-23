@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.3.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.4.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
@@ -49,8 +49,21 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-LCurve>)[`LCurve`]], [type], [Parameter choice rules], [L-curve principle (Hansen & O'Leary, SIAM J. Sci. Comput. 1993): the parameter at the corner of the L-curve `(log ‖y - Hu‖, log ‖Lu‖)`, i.e.],
   [#link(<api-GCV>)[`GCV`]], [type], [Parameter choice rules], [Generalized Cross Validation (Golub, Heath & Wahba, Technometrics 1979).],
   [#link(<api-BayesEstimator>)[`BayesEstimator`]], [type], [Parameter choice rules], [Bayesian estimator: the parameter maximizing the marginal posterior of the regularization parameter (minimum of the functional `J_MAP`, Pereira et al., Appl. Acoust. 2015).],
+  [#link(<api-UCurve>)[`UCurve`]], [type], [Parameter choice rules], [U-curve (Krawczyk-Stańdo & Rudnicki, Int. J. Appl. Math. Comput. Sci. 2007): the parameter at the interior minimum of `U(λ) = 1/‖y - Hu‖² + 1/(γ₁² ‖Lu‖²)`, `γ₁` being the largest (generalized) singular value of `(H, L)`.],
+  [#link(<api-Reginska>)[`Reginska`]], [type], [Parameter choice rules], [Regińska's criterion (SIAM J. Sci. Comput. 1996): the parameter at the interior minimum of `‖y - Hu‖² ‖Lu‖^(2μ)`, i.e.],
+  [#link(<api-BayesianLCurve>)[`BayesianLCurve`]], [type], [Parameter choice rules], [Bayesian L-curve (Antoni, Idier & Bourguignon, Inverse Problems 2023).],
+  [#link(<api-Discrepancy>)[`Discrepancy`]], [type], [Parameter choice rules], [Morozov discrepancy principle: the largest parameter for which the residual does not exceed the noise level, `‖y - Hu‖² ≤ τ² E‖n‖²` (Bauer & Lukas, Math. Comput. Simul. 2011).],
+  [#link(<api-UPRE>)[`UPRE`]], [type], [Parameter choice rules], [Unbiased Predictive Risk Estimator: the parameter minimizing an unbiased estimate of the predictive risk `E‖H(u - u_true)‖² / m` (Lin & Wohlberg, SSIAI 2008).],
+  [#link(<api-SCurve>)[`SCurve`]], [type], [Parameter choice rules], [S-curve (Kolehmainen et al., Inverse Problems 2012; Hämäläinen et al., SIAM J. Sci. Comput. 2013): the parameter for which the regularization term of the solution is equal to a level known a priori, `R(L u) = level`, e.g.],
   [#link(<api-Heuristic>)[`Heuristic`]], [type], [Parameter choice rules], [Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 2017): the geometric mean of the extreme admissible values derived from the (generalized) singular values of `(H, L)`.],
   [#link(<api-LambdaMax>)[`LambdaMax`]], [type], [Parameter choice rules], [Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007).],
+  [#link(<api-MarginalMAP>)[`MarginalMAP`]], [type], [Bayesian L-curve], [Interior minimum of the sum `J₁ = ζ + η` of the two branches of the Bayesian L-curve: most probable solution, the noise and prior precisions being integrated out (Antoni et al., 2023, Eq. (26)).],
+  [#link(<api-MaximumCurvature>)[`MaximumCurvature`]], [type], [Bayesian L-curve], [Maximum of the signed curvature `κ` of the Bayesian L-curve (Antoni et al., 2023, Eq. (6)).],
+  [#link(<api-MinimumSpeed>)[`MinimumSpeed`]], [type], [Bayesian L-curve], [Interior minimum of the squared speed `J₂ = ζ′² + η′²` on the Bayesian L-curve, the curve parameter being `log λ` (Antoni et al., 2023, Eq. (48)): the solution is then the least sensitive to `λ`.],
+  [#link(<api-MaximumAngularSpeed>)[`MaximumAngularSpeed`]], [type], [Bayesian L-curve], [Maximum of the angular speed `J₃ = (ζ′η″ - ζ″η′) / (ζ′² + η′²)` of the normal to the Bayesian L-curve, the curve parameter being `log λ` (Antoni et al., 2023, Eq. (52)): the parameter is then the least sensitive to the relative weight of the two branches.],
+  [#link(<api-GammaPrior>)[`GammaPrior`]], [type], [Bayesian L-curve], [Gamma hyperpriors `p(τ) ∝ τ^(α-1) exp(-βτ)` of the precisions of the Bayesian L-curve (Antoni et al., 2023, Eq. (55)).],
+  [#link(<api-InverseGammaPrior>)[`InverseGammaPrior`]], [type], [Bayesian L-curve], [Inverse Gamma hyperpriors `p(τ) ∝ τ^(-α-1) exp(-β/τ)` of the precisions of the Bayesian L-curve (Antoni et al., 2023, Eq. (64)).],
+  [#link(<api-SquareRootPrior>)[`SquareRootPrior`]], [type], [Bayesian L-curve], [Square-root L-curve `(√(m τn) ‖y - Hu‖, √(K τs) ‖Lu‖)`: inverse Gamma hyperpriors built from guess values of the precisions (Antoni et al., 2023, Eq. (66)).],
   [#link(<api-IR>)[`IR`]], [type], [Algorithms], [Iteratively Reweighted algorithm derived from the direct application of the first-order optimality condition (Aucejo & De Smet, JSV 2020; MSSP 2020).],
   [#link(<api-MAP>)[`MAP`]], [type], [Algorithms], [Maximum a posteriori estimate of the hierarchical Bayesian model — optimal Bayesian regularization (Aucejo & De Smet, MSSP 2019).],
   [#link(<api-Gibbs>)[`Gibbs`]], [type], [Algorithms], [Full Bayesian inference of the hierarchical model of #link(<api-Bayesian>)[`Bayesian`] (Aucejo & De Smet, MSSP 2018).],
@@ -680,7 +693,7 @@ Additive regularization
 *Inputs*
 
 - `prior` - `RegularizationTerm`: regularization term (`Lq`, `Lpq` or `Groups`)
-- `λ` - `Real`, `AbstractVector{<:Real}` or `ParameterChoice`: fixed regularization   parameter, one parameter per group (multi-parameter regularization), or rule selecting it at each iteration (`LCurve()`, `GCV()`, `BayesEstimator()`)
+- `λ` - `Real`, `AbstractVector{<:Real}` or `ParameterChoice`: fixed regularization   parameter, one parameter per group (multi-parameter regularization), or rule selecting it at each iteration (`LCurve()`, `GCV()`, `BayesEstimator()`, `UCurve()`, `Reginska()`, `BayesianLCurve()`; `Discrepancy()`, `UPRE()` if the noise covariance `R` is given to #link(<api-solve>)[`solve`]; `SCurve(level)`)
 
 *Outputs*
 
@@ -943,6 +956,201 @@ sol.λ
 
 #el("div", class: "se-api-entry")[
 #el("div", class: "se-api-head")[
+== `UCurve` <api-UCurve>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+UCurve()
+```
+
+U-curve (Krawczyk-Stańdo & Rudnicki, Int. J. Appl. Math. Comput. Sci. 2007): the parameter at the interior minimum of `U(λ) = 1/‖y - Hu‖² + 1/(γ₁² ‖Lu‖²)`, `γ₁` being the largest (generalized) singular value of `(H, L)`. The factor `γ₁²` amounts to normalizing `H`: the selected solution does not depend on the units of `y` and `H`. The original paper uses the curvature of `U` near its left vertical branch, which depends on the scale of the plot; the minimum is more stable. The rule tends to over-regularize, especially at low noise levels: prefer another rule in that case.
+
+If `U` has no interior minimum, the parameter of #link(<api-LCurve>)[`LCurve`] is used, `solve` displays a warning and `sol.hyper.rule_satisfied` is `false`.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = UCurve()))
+```
+
+*References*
+
+- D. Krawczyk-Stańdo, M. Rudnicki. Regularization parameter selection in discrete ill-posed problems — the use of the U-curve. _International Journal of Applied Mathematics and Computer Science_, 17(2):157–164, 2007. #link("https://doi.org/10.2478/v10006-007-0014-3")[doi:10.2478/v10006-007-0014-3]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `Reginska` <api-Reginska>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+Reginska(; μ = 1.0)
+```
+
+Regińska's criterion (SIAM J. Sci. Comput. 1996): the parameter at the interior minimum of `‖y - Hu‖² ‖Lu‖^(2μ)`, i.e. the point of the L-curve in log-log scale whose tangent has slope `-1/μ`. At the minimum, `λ = μ ‖y - Hu‖² / ‖Lu‖²`: with `μ = 1` and quadratic terms, it is a fixed point of the #link(<api-Multiplicative>)[`Multiplicative`] formulation.
+
+If the criterion has no interior minimum, the parameter of #link(<api-LCurve>)[`LCurve`] is used, `solve` displays a warning and `sol.hyper.rule_satisfied` is `false`.
+
+*Inputs*
+
+- `μ` - `Real`: exponent, the regularization increases with `μ`
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = Reginska()))
+sol = solve(prob, Additive(Lq(2.0); λ = Reginska(μ = 0.5)))
+```
+
+*References*
+
+- T. Regińska. A regularization parameter in discrete ill-posed problems. _SIAM Journal on Scientific Computing_, 17(3):740–749, 1996. #link("https://doi.org/10.1137/S1064827593252672")[doi:10.1137/S1064827593252672]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `BayesianLCurve` <api-BayesianLCurve>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+BayesianLCurve(; criterion = MarginalMAP(), prior = GammaPrior())
+```
+
+Bayesian L-curve (Antoni, Idier & Bourguignon, Inverse Problems 2023). The noise and prior precisions are integrated out with the hyperpriors `prior`: the negative logarithms of the marginal likelihood and of the marginal prior are the two branches `(ζ, η)` of an L-curve, which takes the number of data `m` and the number of regularized components `K` (rank of `L`) into account. Its corner is located by `criterion`.
+
+With the default options, the parameter is the interior minimum of `m log ‖y - Hu‖² + K log ‖Lu‖²`, i.e. #link(<api-Reginska>)[`Reginska`] with `μ = K / m`. For non-quadratic terms, the L-curve is that of the weighted quadratic problem solved at each iteration.
+
+If the criterion (`MarginalMAP`, `MinimumSpeed`) has no interior minimum, the parameter of #link(<api-LCurve>)[`LCurve`] is used, `solve` displays a warning and `sol.hyper.rule_satisfied` is `false`.
+
+*Inputs*
+
+- `criterion` - `LCurveCriterion`: #link(<api-MarginalMAP>)[`MarginalMAP`] (default), #link(<api-MaximumCurvature>)[`MaximumCurvature`], #link(<api-MinimumSpeed>)[`MinimumSpeed`] or #link(<api-MaximumAngularSpeed>)[`MaximumAngularSpeed`]
+- `prior` - `PrecisionPrior`: hyperpriors of the precisions, #link(<api-GammaPrior>)[`GammaPrior`] (default), #link(<api-InverseGammaPrior>)[`InverseGammaPrior`] or #link(<api-SquareRootPrior>)[`SquareRootPrior`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve()))
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve(criterion = MaximumCurvature(), prior = GammaPrior(βn = 1e-3))))
+```
+
+*References*
+
+- J. Antoni, J. Idier, S. Bourguignon. A Bayesian interpretation of the L-curve. _Inverse Problems_, 39(6):065016, 2023. #link("https://doi.org/10.1088/1361-6420/accdfc")[doi:10.1088/1361-6420/accdfc]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `Discrepancy` <api-Discrepancy>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+Discrepancy(; τ = 1.0)
+```
+
+Morozov discrepancy principle: the largest parameter for which the residual does not exceed the noise level, `‖y - Hu‖² ≤ τ² E‖n‖²` (Bauer & Lukas, Math. Comput. Simul. 2011). The noise covariance must be given by the keyword `R` of #link(<api-solve>)[`solve`]: for the whitened data, the condition is `‖y - Hu‖²_{R⁻¹} ≤ τ² m`, `m` being the number of data.
+
+The solution is sensitive to an underestimated noise level: `τ > 1` gives a safety margin. If the bound cannot be reached (residual larger than the bound for any parameter, or data below the noise level), `solve` displays a warning and `sol.hyper.rule_satisfied` is `false`.
+
+*Inputs*
+
+- `τ` - `Real`: safety factor on the noise level (1: expected norm of the noise)
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = Discrepancy()); R = σ² * I)
+sol = solve(prob, Additive(Lq(1.0); λ = Discrepancy(τ = 1.1)); R = σ² * I)
+```
+
+*References*
+
+- F. Bauer, M. A. Lukas. Comparing parameter choice methods for regularization of ill-posed problems. _Mathematics and Computers in Simulation_, 81(9):1795–1841, 2011. #link("https://doi.org/10.1016/j.matcom.2011.01.016")[doi:10.1016/j.matcom.2011.01.016]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `UPRE` <api-UPRE>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+UPRE()
+```
+
+Unbiased Predictive Risk Estimator: the parameter minimizing an unbiased estimate of the predictive risk `E‖H(u - u_true)‖² / m` (Lin & Wohlberg, SSIAI 2008). The noise covariance must be given by the keyword `R` of #link(<api-solve>)[`solve`].
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = UPRE()); R = σ² * I)
+```
+
+*References*
+
+- Y. Lin, B. Wohlberg. Application of the UPRE method to optimal parameter selection for large scale regularization problems. _IEEE Southwest Symposium on Image Analysis and Interpretation_, 89–92, 2008. #link("https://doi.org/10.1109/SSIAI.2008.4512292")[doi:10.1109/SSIAI.2008.4512292]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `SCurve` <api-SCurve>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+SCurve(level)
+```
+
+S-curve (Kolehmainen et al., Inverse Problems 2012; Hämäläinen et al., SIAM J. Sci. Comput. 2013): the parameter for which the regularization term of the solution is equal to a level known a priori, `R(L u) = level`, e.g. `‖u‖₁` for `Lq(1.0)` and `‖u‖²` for `Lq(2.0)`. The level is estimated from a reference source, a previous reconstruction or an order of magnitude of the solution.
+
+With #link(<api-Groups>)[`Groups`], the level is the sum of the regularization terms. For a space–frequency problem solved frequency by frequency, the same level is used at each frequency. If the level cannot be reached, `solve` displays a warning and `sol.hyper.rule_satisfied` is `false`. This rule cannot be used as `init`.
+
+*Inputs*
+
+- `level` - `Real`: expected value of the regularization term
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(1.0); λ = SCurve(norm(uref, 1))))
+```
+
+*References*
+
+- V. Kolehmainen, M. Lassas, K. Niinimäki, S. Siltanen. Sparsity-promoting Bayesian inversion. _Inverse Problems_, 28(2):025005, 2012. #link("https://doi.org/10.1088/0266-5611/28/2/025005")[doi:10.1088/0266-5611/28/2/025005]
+- K. Hämäläinen, A. Kallonen, V. Kolehmainen, M. Lassas, K. Niinimäki, S. Siltanen. Sparse tomography. _SIAM Journal on Scientific Computing_, 35(3):B644–B665, 2013. #link("https://doi.org/10.1137/120876277")[doi:10.1137/120876277]
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
 == `Heuristic` <api-Heuristic>
 
 #el("span", class: "se-api-kind se-api-kind-type")[Type]
@@ -992,6 +1200,186 @@ sol = solve(InverseProblem(Hs, Y), Multiplicative(Lpq(2, 0.5)); init = LambdaMax
 *References*
 
 - S.-J. Kim, K. Koh, M. Lustig, S. Boyd, D. Gorinevsky. An interior-point method for large-scale ℓ1-regularized least squares. _IEEE Journal of Selected Topics in Signal Processing_, 1(4):606–617, 2007. #link("https://doi.org/10.1109/JSTSP.2007.910971")[doi:10.1109/JSTSP.2007.910971]
+
+]
+
+= Bayesian L-curve
+
+Criteria and hyperpriors of the rule `BayesianLCurve`.
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `MarginalMAP` <api-MarginalMAP>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+MarginalMAP()
+```
+
+Interior minimum of the sum `J₁ = ζ + η` of the two branches of the Bayesian L-curve: most probable solution, the noise and prior precisions being integrated out (Antoni et al., 2023, Eq. (26)). It is the point of the curve whose tangent has slope -1. Default and smoothest criterion of #link(<api-BayesianLCurve>)[`BayesianLCurve`].
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve(criterion = MarginalMAP())))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `MaximumCurvature` <api-MaximumCurvature>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+MaximumCurvature()
+```
+
+Maximum of the signed curvature `κ` of the Bayesian L-curve (Antoni et al., 2023, Eq. (6)).
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve(criterion = MaximumCurvature())))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `MinimumSpeed` <api-MinimumSpeed>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+MinimumSpeed()
+```
+
+Interior minimum of the squared speed `J₂ = ζ′² + η′²` on the Bayesian L-curve, the curve parameter being `log λ` (Antoni et al., 2023, Eq. (48)): the solution is then the least sensitive to `λ`.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve(criterion = MinimumSpeed())))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `MaximumAngularSpeed` <api-MaximumAngularSpeed>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+MaximumAngularSpeed()
+```
+
+Maximum of the angular speed `J₃ = (ζ′η″ - ζ″η′) / (ζ′² + η′²)` of the normal to the Bayesian L-curve, the curve parameter being `log λ` (Antoni et al., 2023, Eq. (52)): the parameter is then the least sensitive to the relative weight of the two branches.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Additive(Lq(2.0); λ = BayesianLCurve(criterion = MaximumAngularSpeed())))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `GammaPrior` <api-GammaPrior>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+GammaPrior(; αn = 0, βn = 0, αs = 0, βs = 0)
+```
+
+Gamma hyperpriors `p(τ) ∝ τ^(α-1) exp(-βτ)` of the precisions of the Bayesian L-curve (Antoni et al., 2023, Eq. (55)). The default values give Jeffreys hyperprior `p(τ) ∝ 1/τ`, for which the L-curve is in log-log scale. The rates `βn`, `βs` avoid the divergence of the branches for a vanishing residual or solution: for a low noise level, increasing `βn` prevents the regularization parameter from collapsing.
+
+*Inputs*
+
+- `αn`, `βn` - `Real`: shape and rate of the noise precision (normalized units: `βn` is relative to the mean square of the data)
+- `αs`, `βs` - `Real`: shape and rate of the prior precision (normalized units)
+
+*Example*
+
+```julia
+#| eval: false
+rule = BayesianLCurve(prior = GammaPrior(βn = 1e-3))
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `InverseGammaPrior` <api-InverseGammaPrior>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+InverseGammaPrior(; αn = 0.1, βn = 1e-10, αs = 0.1, βs = 1e-10)
+```
+
+Inverse Gamma hyperpriors `p(τ) ∝ τ^(-α-1) exp(-β/τ)` of the precisions of the Bayesian L-curve (Antoni et al., 2023, Eq. (64)).
+
+*Inputs*
+
+- `αn`, `βn` - `Real`: shape and rate of the noise precision (normalized units)
+- `αs`, `βs` - `Real`: shape and rate of the prior precision (normalized units)
+
+*Example*
+
+```julia
+#| eval: false
+rule = BayesianLCurve(prior = InverseGammaPrior())
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `SquareRootPrior` <api-SquareRootPrior>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+SquareRootPrior(; τn, τs)
+```
+
+Square-root L-curve `(√(m τn) ‖y - Hu‖, √(K τs) ‖Lu‖)`: inverse Gamma hyperpriors built from guess values of the precisions (Antoni et al., 2023, Eq. (66)). The result only depends on the ratio `τs / τn`. The iterative update of the guess values proposed in the paper (Eq. (68)) has the same fixed point as the default #link(<api-GammaPrior>)[`GammaPrior`] with #link(<api-MarginalMAP>)[`MarginalMAP`].
+
+*Inputs*
+
+- `τn` - `Real`: guess value of the noise precision (normalized units: signal-to-noise power ratio)
+- `τs` - `Real`: guess value of the prior precision (normalized units)
+
+*Example*
+
+```julia
+#| eval: false
+rule = BayesianLCurve(prior = SquareRootPrior(τn = 400, τs = 1))   # signal-to-noise ratio of 26 dB
+```
 
 ]
 
@@ -1218,7 +1606,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, `GCV()`, `BayesEstimator()`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other `ParameterChoice` except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 
 *Outputs*
 

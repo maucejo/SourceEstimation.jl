@@ -9,6 +9,13 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= v0.4.0
+
+== Improvements
+
+- New rules for the choice of the regularization parameter (see the #link("../theory/regularization.html#parameter-choice")[theory page]): U-curve (`UCurve`), Regińska's criterion (`Reginska`), Bayesian L-curve (`BayesianLCurve`, with the criteria `MarginalMAP`, `MaximumCurvature`, `MinimumSpeed`, `MaximumAngularSpeed` and the hyperpriors `GammaPrior`, `InverseGammaPrior`, `SquareRootPrior`), Morozov discrepancy principle (`Discrepancy`) and unbiased predictive risk estimator (`UPRE`) for a known noise covariance `R`, S-curve (`SCurve`) for a known level of the solution.
+- `solve` displays a warning when the rule has no solution; `sol.hyper.rule_satisfied` gives the status of each sample.
+
 = v0.3.0
 
 == Improvements

@@ -74,7 +74,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by [`posterior_std`](@ref), [`posterior_covariance`](@ref), [`posterior_samples`](@ref) and [`credible_interval`](@ref). For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
-- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, `GCV()`, `BayesEstimator()`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other [`ParameterChoice`](@ref) except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
 
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
@@ -98,7 +98,11 @@ function solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...)
     s = strategy(prob, f)
     check_data(s, f, prob.y)
     check_request(alg, get(kwargs, :precision, false))
-    return warn_convergence(solve_strategy(s, prob, f, alg; resolve_init(alg, s, prob, values(kwargs))...), f, alg)
+    R = get(kwargs, :R, nothing)
+    check_rule(f, R)
+    check_init_rule(get(kwargs, :init, nothing), R)
+    sol = solve_strategy(s, prob, f, alg; resolve_init(alg, s, prob, values(kwargs))...)
+    return warn_convergence(warn_rule(sol, f), f, alg)
 end
 
 # Checks of the arguments, once per call (before the threaded loop over the samples) -------------------
@@ -128,6 +132,18 @@ function check_data(::PerSample, f, y)
     isempty(zero_samples) || throw(ArgumentError("the data of the samples (columns of `y`) $(join(zero_samples, ", ", " and ")) are all zero: the parameters of a $(nameof(typeof(f))) formulation cannot be estimated (the solution is u = 0 for these samples, remove them from the problem)"))
     return nothing
 end
+
+# Rules using the noise level: it is given by R (checked here, `R = I` being then equivalent to `nothing`)
+check_rule(x, R) = nothing
+check_rule(f::Additive, R) = check_rule(f.λ, R)
+check_rule(rule::Union{Discrepancy,UPRE}, ::Nothing) =
+    throw(ArgumentError("the rule `$(nameof(typeof(rule)))` needs the noise level: give the noise covariance `R` (e.g. `R = σ² * I`, see `noise_variance`)"))
+
+# `init`: a rule, or a formulation solved first (or several ones, one per chain of the Gibbs sampler)
+check_init_rule(init, R) = check_rule(init, R)
+check_init_rule(::SCurve, R) =
+    throw(ArgumentError("`SCurve` cannot be used as `init`: its level is that of the regularization term of the formulation, not of the initial Tikhonov solution"))
+check_init_rule(inits::AbstractVector, R) = foreach(init -> check_init_rule(init, R), inits)
 
 check_request(::Algorithm, precision) = nothing
 check_request(::Gibbs, precision) =
@@ -167,6 +183,18 @@ function warn_convergence(sol, f, alg)
     return sol
 end
 warn_convergence(sol, f, alg::Gibbs) = warn_chains(sol, f, alg.nchains)
+
+# Parameter choice rule without solution, once per call
+function warn_rule(sol, f)
+    status = get(sol.hyper, :rule_satisfied, true)
+    all(status) && return sol
+    samples = status isa AbstractVector ? " for $(count(!, status)) of $(length(status)) samples (`sol.hyper.rule_satisfied`)" : ""
+    @warn "the parameter choice rule `$(nameof(typeof(f.λ)))` has no solution$samples: $(rule_failure(f.λ))"
+    return sol
+end
+rule_failure(::InteriorRule) = "its criterion has no interior minimum, the parameter of the L-curve is used instead."
+rule_failure(::Discrepancy) = "the residual cannot be equal to the noise level (noise covariance `R` too small, or data below the noise level), a bound of the search interval is used instead."
+rule_failure(::SCurve) = "the level cannot be reached, a bound of the search interval is used instead."
 
 solve_strategy(::Joint, prob, f, alg; kwargs...) = solve_joint(prob, f, alg; kwargs...)
 

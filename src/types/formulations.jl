@@ -21,7 +21,7 @@ Additive regularization
 
 **Inputs**
 - `prior` - `RegularizationTerm`: regularization term (`Lq`, `Lpq` or `Groups`)
-- `λ` - `Real`, `AbstractVector{<:Real}` or `ParameterChoice`: fixed regularization   parameter, one parameter per group (multi-parameter regularization), or rule selecting it at each iteration (`LCurve()`, `GCV()`, `BayesEstimator()`)
+- `λ` - `Real`, `AbstractVector{<:Real}` or `ParameterChoice`: fixed regularization   parameter, one parameter per group (multi-parameter regularization), or rule selecting it at each iteration (`LCurve()`, `GCV()`, `BayesEstimator()`, `UCurve()`, `Reginska()`, `BayesianLCurve()`; `Discrepancy()`, `UPRE()` if the noise covariance `R` is given to [`solve`](@ref); `SCurve(level)`)
 
 **Outputs**
 - `f` - `Additive`: formulation, to be passed to [`solve`](@ref)

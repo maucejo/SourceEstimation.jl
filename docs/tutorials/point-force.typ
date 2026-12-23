@@ -108,7 +108,7 @@ This behavior is consistent with the identification of a spatially localized poi
 
 = Tikhonov regularization
 
-The additive formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair cal(R)(bold(u))$. With `Lq(2.0)`, $cal(R)(bold(u)) = norm(bold(u))_2^2$, this problem is known as the Tikhonov regularization. Here, the regularization parameter $lambda$ is selected automatically by one of the three rules: the L-curve, generalized cross-validation (GCV) or the Bayesian estimator.
+The additive formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair cal(R)(bold(u))$. With `Lq(2.0)`, $cal(R)(bold(u)) = norm(bold(u))_2^2$, this problem is known as the Tikhonov regularization. Here, the regularization parameter $lambda$ is selected automatically by three common rules: the L-curve, generalized cross-validation (GCV) and the Bayesian estimator.
 
 ```julia
 rules = (LCurve(), GCV(), BayesEstimator())
@@ -129,6 +129,26 @@ fig
 ```
 
 The force is correctly localized, but its amplitude is underestimated and it leaks onto the neighboring points: the $ell_2$ norm favors distributed fields.
+
+The package provides #link("../theory/regularization.html#parameter-choice")[other rules]. Some of them use additional information: the noise covariance `R` for `Discrepancy` and `UPRE`, the expected level of the solution for `SCurve` (here, the exact value $norm(bold(u))_2^2 = 1$, which is not known in practice). The table compares the selected parameters and the relative errors ($ell_2$ norm) with the optimal parameter, obtained by minimizing the error with respect to the reference.
+
+```julia
+#| results: "typst"
+all_rules = ["LCurve()" => LCurve(), "GCV()" => GCV(), "BayesEstimator()" => BayesEstimator(),
+    "UCurve()" => UCurve(), "Reginska()" => Reginska(), "BayesianLCurve()" => BayesianLCurve(),
+    "BayesianLCurve(criterion = MaximumCurvature())" => BayesianLCurve(criterion = MaximumCurvature()),
+    "BayesianLCurve(criterion = MinimumSpeed())" => BayesianLCurve(criterion = MinimumSpeed()),
+    "BayesianLCurve(criterion = MaximumAngularSpeed())" => BayesianLCurve(criterion = MaximumAngularSpeed()),
+    "Discrepancy()" => Discrepancy(), "UPRE()" => UPRE(), "SCurve(1.0)" => SCurve(1.0)]
+error_of(λ) = (s = solve(prob, Additive(Lq(2.0); λ); R = σ² * I); (@sprintf("%.2e", s.λ), relative_error(uref, s; p = 2)))
+grid_λ = opnorm(H)^2 .* exp10.(range(-12, 2, length = 400))
+best = argmin(λ -> error_of(λ)[2], grid_λ)
+table_row(name, λ) = ((l, e) = error_of(λ); (name, l, round(e, digits = 1)))
+typst_table(["Rule", "λ", "Relative error (%)"],
+            [[table_row(Code(name), rule) for (name, rule) in all_rules]; table_row("Optimal", best)])
+```
+
+Most of the rules are close to the optimum, which remains poor: the limiting factor is the prior, not the parameter. The U-curve over-regularizes. The S-curve fails although its level is exact: the Tikhonov solution of a point force has a much smaller norm than the reference, so that the level is only reached by amplifying the noise. The level must be consistent with the prior: it is better suited to the $ell_1$ norm of a sparse source.
 
 = Sparsity-promoting priors
 

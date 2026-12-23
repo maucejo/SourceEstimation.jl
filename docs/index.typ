@@ -97,7 +97,7 @@ sol = solve(prob, Bayesian(Lq(1.)); R = σ²)   # known noise covariance
     - *Formulations* -- `Additive`, `Multiplicative`, `Bayesian` (with `Estimated()` or `Fixed()` hyperparameters).
   ],
   [
-    - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `Heuristic`, `LambdaMax`.
+    - *Parameter choice* -- `LCurve`, `GCV`, `BayesEstimator`, `UCurve`, `Reginska`, `BayesianLCurve`, `Discrepancy`, `UPRE`, `SCurve`, `Heuristic`, `LambdaMax`.
 
     - *Algorithms* -- `IR` (iteratively reweighted), `MAP` (optimal Bayesian regularization), `Gibbs` (full Bayesian inference, several chains, `u_step = ModeApproximation()` or `ScaleMixture()`); `Bayesian(ARD())` gives the relevance vector regression.
 
