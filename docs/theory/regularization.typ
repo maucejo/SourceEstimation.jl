@@ -212,9 +212,9 @@ With the default options, $J_1 prop m log rho + K log xi$: this is Regińska's c
 
 Two rules are only used to *initialize* the iterative algorithms, including those of the multiplicative formulations (keyword `init` of `solve`):
 
-/ Heuristic (`Heuristic()`): the geometric mean of the extreme eigenvalues of $(bold(H L)^(-1))^H (bold(H L)^(-1))$, i.e. of the extreme admissible values of the parameter @Aucejo2017 @Aucejo2018b. For sparse operators, the eigenvalues are estimated by power iterations without assembling the matrix.
+/ Heuristic (`Heuristic()`): the geometric mean of the extreme eigenvalues of $(bold(H L)^(-1))^sf(H) (bold(H L)^(-1))$, i.e. of the extreme admissible values of the parameter @Aucejo2017 @Aucejo2018b. For sparse operators, the eigenvalues are estimated by power iterations without assembling the matrix.
 
-/ $lambda_"max"$ (`LambdaMax()`): $lambda = norm(2 bold(H)^H bold(y))_infinity$, the smallest value for which the $ell_1$-regularized solution is zero @Kim2007.
+/ $lambda_"max"$ (`LambdaMax()`): $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$, the smallest value for which the $ell_1$-regularized solution is zero @Kim2007.
 
 = Multiplicative formulations <multiplicative-formulations>
 
@@ -222,9 +222,9 @@ The multiplicative regularization removes the choice of the regularization param
 
 $ hat(bold(u)) = limits("argmin")_bold(u) J(bold(u)) = norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u)). $ <eq-omr>
 
-Writing the first-order optimality condition $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data) with $nabla_(bold(u)^*) cal(R) = bold(L)^H bold(W L u)$ (see the #link("algorithms.html")[IR weights]) gives
+Writing the first-order optimality condition $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data) with $nabla_(bold(u)^*) cal(R) = bold(L)^sf(H) bold(W L u)$ (see the #link("algorithms.html")[IR weights]) gives
 
-$ (bold(H)^H bold(H) + alpha space.hair bold(L)^H bold(W L)) bold(u) = bold(H)^H bold(y), quad alpha = (norm(bold(y) - bold(H space.hair u))_2^2) / (cal(R)(bold(u))). $
+$ (bold(H)^sf(H) bold(H) + alpha space.hair bold(L)^sf(H) bold(W L)) bold(u) = bold(H)^sf(H) bold(y), quad alpha = (norm(bold(y) - bold(H space.hair u))_2^2) / (cal(R)(bold(u))). $
 
 The problem is thus equivalent to an additive regularization whose parameter $alpha$ is *adaptive*. The regularization parameter $alpha$ is updated at each iteration from the current residual and penalty, without any user input. Since multiplying $cal(R)$ by a constant does not change the minimizer of @eq-omr, the result does not depend on the scaling of the regularization term either. This is the *ordinary multiplicative regularization* (OMR), `Multiplicative(prior)`, with $cal(R) = sum_g cal(R)_g$ for groups, i.e. a common parameter for all the groups. It extends to space–frequency mixed norms @Aucejo2018b @Aucejo2020b and to the space–time domain @Aucejo2019b.
 
