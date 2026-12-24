@@ -22,3 +22,4 @@
 - [Space–frequency problems](https://maucejo.github.io/SourceEstimation.jl/tutorials/space-frequency.html): Broadband source identification: frequency-by-frequency resolution versus mixed-norm space-frequency regularization.
 - [Time-domain reconstruction](https://maucejo.github.io/SourceEstimation.jl/tutorials/time-domain.html): Space-time force reconstruction from a block convolution matrix with mixed-norm regularization.
 - [Uncertainty quantification](https://maucejo.github.io/SourceEstimation.jl/tutorials/uncertainty.html): Posterior precision, standard deviations, samples and credible intervals of a reconstruction, and full Bayesian inference.
+- [Visualizing solutions and algorithms](https://maucejo.github.io/SourceEstimation.jl/tutorials/visualization.html): Plots of the solutions and diagnostic plots: choice of the regularization parameter, filter factors, convergence of the iterations and of the Markov chains.
