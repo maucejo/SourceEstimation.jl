@@ -263,7 +263,7 @@ select_parameter(rule::Union{InteriorRule,TargetRule}, s::NamedTuple, m) = first
 """
     spectral_rule(rule, reg, U, W)
 
-Rule expressed in terms of the weighted quadratic problem solved at each IR iteration. The level `R(L u)` of an S-curve is converted into a value of `‖W^{1/2} L u‖²` with the ratio of these two quantities for the current iterate (`q/2` for undamped IR weights): at the fixed point, the level is reached exactly, whatever the damping and the exponents of the groups. The other rules are unchanged.
+Rule expressed in terms of the weighted quadratic problem solved at each IR iteration. The level `R(L u)` of an S-curve is converted into a value of `‖W^{1/2} L u‖²` with the ratio of these two quantities for the current iterate (1 for real data and `q/2` for complex data, for undamped IR weights): at the fixed point, the level is reached exactly, whatever the damping and the exponents of the groups. The other rules are unchanged.
 
 **Inputs**
 - `rule` - `ParameterChoice`: parameter choice rule

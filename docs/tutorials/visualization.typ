@@ -76,7 +76,7 @@ sparse = solve(prob, Multiplicative(Lq(0.5)); R)
 sparse.weights
 ```
 
-A non-quadratic problem is solved as a sequence of weighted quadratic problems, and its solution is that of the last one, $min_(bold(u)) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L space.hair u))_2^2$. The field `weights` of the solution gives the weights $bold(W)$ (`weights.W`), the parameter $lambda$ of each group (`weights.λ`) and their product $bold(D) = lambda bold(W)$ (`weights.D`). For the MAP estimate of real data, `weights.λ` is $2 tau_s slash (q tau_n)$, whereas `sol.λ` is $tau_s slash tau_n$: use `weights.D` rather than the product of `sol.λ` and `weights.W`. `solutionplot`, presented at the end of this page, accepts any array:
+A non-quadratic problem is solved as a sequence of weighted quadratic problems, and its solution is that of the last one, $min_(bold(u)) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L space.hair u))_2^2$. The field `weights` of the solution gives the weights $bold(W)$ (`weights.W`), the parameter $lambda$ of each group (`weights.λ`) and their product $bold(D) = lambda bold(W)$ (`weights.D`). For all the formulations, $lambda = tau_s slash tau_n$. `solutionplot`, presented at the end of this page, accepts any array:
 
 ```julia
 #| fig-alt-text: "Weights of the last iteration on a logarithmic scale: very small at the position of the force, very large elsewhere."
@@ -85,7 +85,7 @@ solutionplot(sparse.weights.W; coords = xu, quantity = "W", axis = (; yscale = l
 
 The weight is minimal at the position of the force, which is hardly penalized, and more than two orders of magnitude larger elsewhere. This is how a sparse prior localizes a source.
 
-In the Bayesian point of view, each component has an equivalent Gaussian prior at the solution, of variance $1 slash (tau_n D_i)$. `priorplot` compares it with the generalized Gaussian prior of the formulation, $p(v) prop exp(-phi.alt tau_s |v|^q)$:
+In the Bayesian point of view, each component has an equivalent Gaussian prior at the solution, of precision $tau_n D_i = tau_s W_i$. `priorplot` compares it with the generalized Gaussian prior of the formulation, $p(v) prop exp(-phi.alt tau_s |v|^q)$:
 
 ```julia
 #| fig-alt-text: "Left: density of the prior and equivalent Gaussian densities of the component of the force and of another one. Right: equivalent standard deviation and modulus of each component."

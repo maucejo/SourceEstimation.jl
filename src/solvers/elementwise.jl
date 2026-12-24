@@ -58,7 +58,7 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
     for _ in 1:maxiter
         elementwise_precision!(τs, F, apply!(Vbuf, reg.L, U))
         τn = update_noise_precision(τnspec, F, N, residual_norm2!(sys, U))
-        D .= prior_factor(F, 2.0) .* τs ./ (misfit_factor(F) * τn)
+        D .= τs ./ τn
         weighted_solve!(Unew, sys, D)
         crit = relative_change(Unew, U)
         push!(history, crit)
@@ -73,7 +73,7 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
     τn, τs, D = physical_noise(τnspec0, τn, s), physical_signal(τs, 2, s), physical_weights(D, s)
     Q, post = posterior_output(request, c0, reg.L, D, τn)
     hyper = (τn = τn, τs = τs)
-    return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post, solver_weights(reg, D, 1.0), solver_trace(rec, reg, s))
+    return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post, solver_weights(reg, ones(size(D)), D), solver_trace(rec, reg, s))
 end
 
 # Starting point in normalized units: parameter of the Tikhonov solution, or field given by the user

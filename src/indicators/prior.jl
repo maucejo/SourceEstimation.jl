@@ -64,7 +64,7 @@ function prior_sample(sol, sample)
     return w, j, 1
 end
 
-# Precisions τn Dᵢ of the equivalent Gaussian prior of the components of L u (one τn per sample if they are independent)
+# Precisions τn Dᵢ = τs Wᵢ of the equivalent Gaussian prior of the components of L u (one τn per sample if they are independent)
 prior_weights(sol, w, j, k) = sol.hyper.τn[k] .* w.D[:, j]
 
 """

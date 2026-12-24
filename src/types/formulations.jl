@@ -15,7 +15,10 @@ abstract type Formulation end
 
 Additive regularization
 
-    û = argmin ‖y - Hu‖²_{R⁻¹} + Σ_g λ_g R_g(L_g u_g)
+    û = argmin ½‖y - Hu‖²_{R⁻¹} + Σ_g (λ_g/q_g) R_g(L_g u_g)      (real data)
+    û = argmin  ‖y - Hu‖²_{R⁻¹} + Σ_g  λ_g      R_g(L_g u_g)      (complex data)
+
+where `R_g` is the norm `‖·‖_q^q` or `‖·‖_{p,q}^q` of the group and `q_g` its exponent `q`. With these conventions, `λ_g = τs_g / τn` is the ratio of the precisions of the prior and of the noise of the [`Bayesian`](@ref) formulation. The two problems are identical for `q_g = 2`; with real data and `q = 1`, `λ` is the usual parameter of the LASSO, `½‖y - Hu‖² + λ‖u‖₁`.
 
 `Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, [`Groups`](@ref) the group generalized Tikhonov regularization (Aucejo, JSV 2014).
 
@@ -72,7 +75,7 @@ struct ProductCoupling <: Coupling end  # multi-parameter multiplicative regular
 
 Multiplicative regularization (Aucejo & De Smet, MSSP 2017, 2018) — no regularization parameter to tune beforehand:
 
-* ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g R_g(L_g u_g)`
+* ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g s_g R_g(L_g u_g)`, with `s_g = 2/q_g` for real data and 1 for complex data (conventions of [`Additive`](@ref), without effect if all the groups have the same exponent)
 * multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group (Aucejo & De Smet, JSV 2020).
 
 **Inputs**

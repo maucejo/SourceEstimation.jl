@@ -3,7 +3,7 @@
 # Estimated or fixed hyperparameters ---------------------------------------------------------
 #
 # Each update dispatches on the specification given in `Bayesian`: `Estimated()` → mode of the full conditional distribution, number → kept at its value.
-# Initialization (MAP of the standard formulation with a single parameter λ0, then most probable precisions given λ0 — marginal likelihood, Pereira et al.): τn = N / yᴴ(I + H (Lᴴλ0WL)⁻¹ Hᴴ)⁻¹ y,   τs_g = λ0 c τn / φ_g
+# Initialization (MAP of the standard formulation with a single parameter λ0, then most probable precisions given λ0 — marginal likelihood, Pereira et al.): τn = N / yᴴ(I + H (Lᴴλ0WL)⁻¹ Hᴴ)⁻¹ y,   τs_g = λ0 τn
 # Default noise precision: estimated when R is not provided, 1 (R is the exact noise covariance) when it is.
 noise_spec(::Nothing, ::Nothing) = Estimated()
 noise_spec(::Nothing, R) = 1.0
@@ -77,7 +77,7 @@ function map_start(init::Tuple, f, sys, reg, τnspec, q, tol, maxiter)
     ε = dampings(reg, apply(reg.L, U0))
     st = reweighting(sys, reg, Additive(f.prior, init[2]), U0, ε; tol, maxiter)
     τn = initial_noise_precision(τnspec, sys, st.D, ndata(c))
-    τs = initial_signal_precision(f.τs, [group_parameter(st.λ, g) * misfit_factor(F) * τn / prior_factor(F, q[g]) for g in eachindex(q)], ngroups(reg))
+    τs = initial_signal_precision(f.τs, [group_parameter(st.λ, g) * τn for g in eachindex(q)], ngroups(reg))
     return (; U = st.U, D = st.D, ε, τn, τs)
 end
 
@@ -91,7 +91,7 @@ function map_start(U::AbstractMatrix, f, sys, reg, τnspec, q, tol, maxiter)
     τs = initial_signal_precision(f.τs, [signal_precision(F, view(V, reg.rows[g], :), q[g]) for g in eachindex(q)], ngroups(reg))
     W = zeros(real(eltype(c)), reg.nout, c.ns)
     reweight!(W, zeros(real(eltype(c)), ngroups(reg)), reg, V, ε)
-    D = scale_weights!(similar(W), W, u_step_parameters(F, τs, τn, q), reg)
+    D = scale_weights!(similar(W), W, τs ./ τn, reg)
     return (; U, D, ε, τn, τs)
 end
 
@@ -117,15 +117,15 @@ function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inne
             τs[g] = update_signal_precision(f.τs, F, v, q[g], τs[g])
         end
         τn = update_noise_precision(τnspec, F, N, residual_norm2!(sys, U))
-        λu = u_step_parameters(F, τs, τn, q)
+        λ = τs ./ τn
 
         regq = with_terms(reg, with_shapes(reg.terms, q))
-        inner = reweighting(sys, regq, Additive(f.prior, λu), U, ε;
+        inner = reweighting(sys, regq, Additive(f.prior, λ), U, ε;
                             tol = inner_tol, maxiter = inner_maxiter)
         crit = relative_change(inner.U, U)
         push!(history, crit)
         U, W, D = inner.U, inner.W, inner.D
-        record!(rec, sys, regq, U, τs ./ τn, τn, τs, q)
+        record!(rec, sys, regq, U, λ, τn, τs, q)
         if crit < tol
             converged = true
             break
@@ -135,14 +135,11 @@ function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inne
     τn, τs = physical_noise(τnspec0, τn, s), physical_signal(τs, q, s)
     Q, post = posterior_output(request, c0, reg.L, physical_weights(D, s), τn)
     hyper = (τn = τn, τs = τs, q = q)
-    return InverseSolution(output_shape(prob, physical_unknown(U, s)), τs ./ τn, hyper, length(history), converged, history, Q, post, solver_weights(reg, W, u_step_parameters(F, τs, τn, q), q, s), solver_trace(rec, reg, s))
+    return InverseSolution(output_shape(prob, physical_unknown(U, s)), τs ./ τn, hyper, length(history), converged, history, Q, post, solver_weights(reg, W, τs ./ τn, q, s), solver_trace(rec, reg, s))
 end
 
 
 # MAP in u, with λ_g = τs_g / τn:
 #     real:    ½‖y - Hu‖²_R + Σ_g (λ_g/q_g) ‖L_g u_g‖_q^q
 #     complex:  ‖y - Hu‖²_R + Σ_g  λ_g      ‖L_g u_g‖_q^q
-# solved by the IR algorithm as ‖y - Hu‖²_R + Σ_g λu_g ‖L_g u_g‖_q^q, with
-#     λu_g = φ_g τs_g / (c τn)  (= 2λ_g/q_g real, λ_g complex)
-u_step_parameters(F::Field, τs, τn, q) =
-    [prior_factor(F, qg) * τsg / (misfit_factor(F) * τn) for (τsg, qg) in zip(τs, q)]
+# solved by the IR algorithm as an additive problem of parameters λ_g, the difference between the two fields being included in the weights (`reweight!`)

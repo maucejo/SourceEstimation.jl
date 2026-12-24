@@ -1,6 +1,6 @@
 # Iteratively Reweighted (IR) fixed point, shared by the additive and multiplicative formulations (and by the u-step of the Bayesian MAP).
 # At iteration k + 1, with V = L u⁽ᵏ⁾:
-#   1. local weights W_g (first-order optimality condition) and penalties P_g = R_g(V_g)
+#   1. local weights W_g (first-order optimality condition) and penalties P_g = s_g R_g(V_g) (s_g = 2/q_g for real data, 1 for complex data: `penalty_scale`)
 #   2. regularization parameter(s) λ  (dispatch on formulation)
 #   3. u⁽ᵏ⁺¹⁾ = (Hᴴ H + Lᴴ λW L)⁻¹ Hᴴ y (dispatch on H and L)
 
@@ -17,7 +17,7 @@ Regularization parameter(s) at the next IR iteration (dispatch on the formulatio
 - `R` - `Regularization`: assembled regularization
 - `U` - `AbstractMatrix`: current iterate (`nu × ns`)
 - `W` - `AbstractMatrix{<:Real}`: IR weights (size of `L U`)
-- `P` - `AbstractVector{<:Real}`: penalties `R_g(L_g U_g)` of the groups
+- `P` - `AbstractVector{<:Real}`: scaled penalties `s_g R_g(L_g U_g)` of the groups (see `reweight!`)
 
 **Outputs**
 - `λ` - `Real` or `Vector{<:Real}`: regularization parameter, or one per group (additive multi-parameter, MPMR)
@@ -26,10 +26,10 @@ regularization_parameter(f::Additive{<:Any,<:Real}, sys, R, U, W, P) = f.λ
 regularization_parameter(f::Additive{<:Any,<:AbstractVector}, sys, R, U, W, P) = f.λ
 regularization_parameter(f::Additive{<:Any,<:ParameterChoice}, sys, R, U, W, P) = select_parameter(spectral_rule(f.λ, R, U, W), sys.c, R.L, W)
 
-# OMR: α = ‖y - Hu‖² / Σ_g R_g
+# OMR: α = ‖y - Hu‖² / Σ_g s_g R_g
 regularization_parameter(::Multiplicative{<:Any,SumCoupling}, sys, R, U, W, P) = residual_norm2!(sys, U) / sum(P)
 
-# MPMR: α_g = ‖y - Hu‖² / R_g
+# MPMR: α_g = ‖y - Hu‖² / (s_g R_g)
 regularization_parameter(::Multiplicative{<:Any,ProductCoupling}, sys, R, U, W, P) = residual_norm2!(sys, U) ./ P
 
 scale_weights!(D, W, λ::Real, R) = (D .= λ .* W)
@@ -43,6 +43,7 @@ function scale_weights!(D, W, λ::AbstractVector, R)
     end
     return D
 end
+scale_weights!(D, W, λ::AbstractMatrix, R) = (D .= λ .* W)         # element-wise parameters (ARD)
 
 # Fixed-point loop ---------------------------------------------------------------------------
 """
@@ -205,14 +206,11 @@ with_rule_status(hyper, status::Bool) = (; hyper..., rule_satisfied = status)
 
 # Hyperparameters at the fixed point, λ being known
 #
-# Bayesian model of `utils/bayes.jl`: likelihood ∝ exp(-c τn ‖r‖²), prior of group g ∝ exp(-φ_g τs_g ‖v_g‖^q_g), with c = 1/2, φ = 1/q (real data) or c = φ = 1 (complex data). Its MAP is ‖r‖² + Σ_g λ_g ‖v_g‖^q_g with λ_g = φ_g τs_g / (c τn), the problem solved by the IR algorithm. In the Gaussian approximation at the fixed point, the prior has precision Lᴴ D_u L, D_u = diag(τu_g W_g), with λ_g = τu_g / τn, i.e. D_u = τn D (D = λ W of the last linear solve). The hyperparameters are the MAP of p(τn, τu | y), in (log τn, log τu) with p(τ) ∝ 1/τ (Gamma(a → 0, b → 0) hyperprior), i.e. the maximum of p(y | τn, τu); λ being known, y ~ N(0, (I + H (LᴴDL)⁻¹ Hᴴ) / τn) and the MAP reduces to a maximization over τn, written as the mode of the full conditional of the Bayesian model in which ‖r‖² is replaced by the quadratic form of the marginal (`noise_precision`):
+# Bayesian model of `utils/bayes.jl`: likelihood ∝ exp(-c τn ‖r‖²), prior of group g ∝ exp(-φ_g τs_g ‖v_g‖^q_g), with c = 1/2, φ = 1/q (real data) or c = φ = 1 (complex data). Its MAP is ‖r‖² + Σ_g λ_g s_g ‖v_g‖^q_g with s_g = φ_g / c and λ_g = τs_g / τn, the problem solved by the IR algorithm. In the Gaussian approximation at the fixed point, the prior has precision Lᴴ D_s L, D_s = diag(τs_g W_g) = τn D (D = λ W of the last linear solve). The hyperparameters are the MAP of p(τn, τs | y), in (log τn, log τs) with p(τ) ∝ 1/τ (Gamma(a → 0, b → 0) hyperprior), i.e. the maximum of p(y | τn, τs); λ being known, y ~ N(0, (I + H (LᴴDL)⁻¹ Hᴴ) / τn) and the MAP reduces to a maximization over τn, written as the mode of the full conditional of the Bayesian model in which ‖r‖² is replaced by the quadratic form of the marginal (`noise_precision`):
 #   τn = (a + ν) / (b + c yᴴ(I + H (LᴴDL)⁻¹ Hᴴ)⁻¹ y) ≈ N / yᴴ(y - H û)      (ν = N/2 real, N complex)
-# (push-through identity, û solution of the last linear solve), and τs_g = c λ_g τn / φ_g (= q_g λ_g τn / 2 real, λ_g τn complex). τn is estimated when R is not provided, 1 (R is the exact noise covariance) when it is (`noise_spec`).
+# (push-through identity, û solution of the last linear solve), and τs_g = λ_g τn. τn is estimated when R is not provided, 1 (R is the exact noise covariance) when it is (`noise_spec`).
 fixed_point_noise_precision(::Estimated, F, c, U) = noise_precision(F, ndata(c), marginal_quadratic(c, U))
 fixed_point_noise_precision(τ::Real, F, c, U) = float(τ)
-
-# Outer exponent of the norm of a term (‖v‖_q^q or ‖V‖_{p,q}^q)
-norm_exponent(t::Union{Lq,Lpq}) = t.q
 
 group_parameter(λ::Real, g) = λ
 group_parameter(λ::AbstractVector, g) = λ[g]
@@ -220,7 +218,7 @@ group_parameter(λ::AbstractVector, g) = λ[g]
 function fixed_point_hyperparameters(τnspec, c, reg, λ, U)
     F = field(eltype(c))
     τn = fixed_point_noise_precision(τnspec, F, c, U)
-    τs = [misfit_factor(F) * group_parameter(λ, g) * τn / prior_factor(F, norm_exponent(t)) for (g, t) in enumerate(reg.terms)]
+    τs = [group_parameter(λ, g) * τn for g in 1:ngroups(reg)]
     return (τn = τn, τs = τs)
 end
 

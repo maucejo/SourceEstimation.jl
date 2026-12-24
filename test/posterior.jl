@@ -33,12 +33,11 @@
         @test length(s.hyper.τn) == 3 && all(>(0), s.hyper.τn)    # one noise precision per frequency
         @test size(s.hyper.τs) == (1, 3) && vec(s.hyper.τs) ≈ s.λ .* s.hyper.τn   # complex: λ = τs / τn
     end
-    # groups, q ≠ 2: λ_g = 2 τs_g / (q_g τn) (real), τs_g / τn (complex)
+    # groups, q ≠ 2: λ_g = τs_g / τn, real or complex
     for T in (Float64, ComplexF64)
         H, Y = [randn(T, 20, 10) for _ in 1:3], randn(T, 20, 3)   # Lpq: frequencies solved jointly
         s = solve(InverseProblem(H, Y), Additive(Groups(1:4 => Lq(1.0), 5:10 => Lpq(2, 0.5)); λ = [0.1, 0.2]))
-        k = T <: Real ? [1.0, 0.5] ./ 2 : [1.0, 1.0]
-        @test s.hyper.τs ≈ k .* [0.1, 0.2] .* s.hyper.τn
+        @test s.hyper.τs ≈ [0.1, 0.2] .* s.hyper.τn
     end
     # under-determined problems (Woodbury identity), with L = I and an invertible L
     for T in (Float64, ComplexF64), Lt in (Lq(2.0), Lq(2.0; L = diff_operator(12, 1) + 0.5I))

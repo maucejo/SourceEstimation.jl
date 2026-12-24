@@ -97,11 +97,11 @@ end
 """
     SolverWeights
 
-Weights of the last iteration of an algorithm (field `weights` of the [`InverseSolution`](@ref)). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See [`prior_precision`](@ref), [`prior_analysis`](@ref), [`filter_analysis`](@ref) and [`parameter_analysis`](@ref).
+Weights of the last iteration of an algorithm (field `weights` of the [`InverseSolution`](@ref)). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τs Wᵢ))` (`τn D = τs W`), equivalent to the prior of the formulation at the solution. See [`prior_precision`](@ref), [`prior_analysis`](@ref), [`filter_analysis`](@ref) and [`parameter_analysis`](@ref).
 
 **Fields**
-- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem); for an `ARD` prior, `W` contains the element-wise parameters `Λ` themselves
-- `λ` - `Vector{Float64}`: factor of each group in the last linear solve: the regularization parameter `sol.λ`, except for an `ARD` prior (1) and for the MAP estimate of real data (`2τs/(q τn)`, whereas `sol.λ = τs/τn`)
+- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero; ones for an `ARD` prior, whose parameters are element-wise
+- `λ` - `Vector{Float64}` or `Matrix{Float64}`: regularization parameters `sol.λ = τs/τn`, one per group (repeated if the parameter is common to all of them) or element-wise for an `ARD` prior
 
 The property `D` is the matrix `D = λ W`, computed at each access.
 
@@ -109,16 +109,16 @@ The property `D` is the matrix `D = λ W`, computed at each access.
 ```julia
 sol = solve(prob, Multiplicative(Lq(1.0)))
 sol.weights.W                                    # small where the source is, large elsewhere
-1 ./ sqrt.(sol.hyper.τn .* sol.weights.D)        # standard deviations of the equivalent Gaussian prior
+1 ./ sqrt.(sol.hyper.τs .* sol.weights.W)        # standard deviations of the equivalent Gaussian prior
 ```
 """
-struct SolverWeights{G}
+struct SolverWeights{T<:VecOrMat{Float64},G}
     W::Matrix{Float64}
-    λ::Vector{Float64}
+    λ::T
     reg::G                   # assembled regularization (operator L and groups)
 end
 
-# D is not stored: it only differs from W by one factor per group
+# D is not stored: it only differs from W by the regularization parameters
 Base.getproperty(w::SolverWeights, name::Symbol) =
     name === :D ? scale_weights!(similar(w.W), w.W, w.λ, w.reg) : getfield(w, name)
 Base.propertynames(::SolverWeights) = (:W, :λ, :D, :reg)
@@ -126,7 +126,7 @@ Base.propertynames(::SolverWeights) = (:W, :λ, :D, :reg)
 Base.show(io::IO, w::SolverWeights) = print(io, "SolverWeights of size $(size(w.W, 1)) × $(size(w.W, 2)), $(ngroups(w.reg)) group(s)")
 
 solver_weights(reg, W, λ::Real) = solver_weights(reg, W, fill(λ, ngroups(reg)))
-solver_weights(reg, W, λ::AbstractVector) = SolverWeights(Matrix{Float64}(W), Vector{Float64}(λ), reg)
+solver_weights(reg, W, λ::AbstractVecOrMat) = SolverWeights(Matrix{Float64}(W), Array{Float64}(λ), reg)
 # From normalized units, W ∝ |v|^(q - 2) with the shapes q of the groups
 function solver_weights(reg, W, λ, q, s::Normalization)
     w = solver_weights(reg, W, λ)

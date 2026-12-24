@@ -9,6 +9,14 @@
 
 This page lists the changes between the versions of `SourceEstimation.jl`. The package follows #link("https://semver.org")[semantic versioning]: before version 1.0, minor versions may contain breaking changes, which are always mentioned here.
 
+= v0.6.0
+
+== Changes of convention
+
+- The regularization parameter is always the ratio of the precisions of the prior and of the noise, $lambda = tau_s slash tau_n$, and the precision of the equivalent Gaussian prior is $tau_n lambda bold(W) = tau_s bold(W)$. The difference between real and complex data is included in the weights: $abs(v)^(q-2)$ for real data, $q/2 abs(v)^(q-2)$ for complex data. The weights of an `ARD` prior are equal to 1.
+- Nothing changes for complex data, for quadratic terms and for the Bayesian formulation, except the weights returned.
+- For *real data* and $q != 2$, the additive formulation is now $1/2 norm(bold(y) - bold(H u))^2 + lambda / q norm(bold(L u))_q^q$. *A fixed $lambda$ must be multiplied by $q slash 2$* to give the same solution as before. With a parameter choice rule or a multiplicative formulation, the solution is unchanged and `sol.λ` is multiplied by $q slash 2$, except when a single parameter is shared by groups of different exponents: their relative weights change, and so does the solution.
+
 = v0.5.0
 
 == Improvements

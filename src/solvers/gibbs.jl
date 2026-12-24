@@ -336,9 +336,8 @@ function gibbs_solve(::ModeApproximation, f, alg, c, reg, τnspec, start, rng, i
         end
         τn = draw_noise(τnspec, rng, F, N, residual_norm2!(sys, U), τn)
 
-        λu = u_step_parameters(F, τs, τn, q)
         regq = with_terms(reg, with_shapes(reg.terms, q))
-        st = reweighting(sys, regq, Additive(f.prior, λu), Umode, ε; tol = inner_tol, maxiter = inner_maxiter)
+        st = reweighting(sys, regq, Additive(f.prior, τs ./ τn), Umode, ε; tol = inner_tol, maxiter = inner_maxiter)
         Umode = st.U
         U = draw_conditional(rng, sys, st.D, τn, Umode)
 

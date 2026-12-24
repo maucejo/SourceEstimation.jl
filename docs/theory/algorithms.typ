@@ -19,7 +19,7 @@ The IR algorithm (`IR()`) is derived from the direct application of the first-or
 
 At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
 
-+ compute the local weights $bold(W)$ and the penalties $P_g = R_g (bold(V)_g)$ of the groups;
++ compute the local weights $bold(W)$ and the penalties $P_g = s_g R_g (bold(V)_g)$ of the groups ($s_g = 2 slash q_g$ for real data, 1 for complex data);
 + update the regularization parameter(s) — fixed, chosen by a rule, adaptive ($alpha$ or $alpha_g$ of the #link("regularization.html")[multiplicative formulations]) or given by the hyperparameters of the #link("bayesian.html")[Bayesian model];
 + solve the weighted Tikhonov problem:
   $
@@ -33,8 +33,7 @@ At iteration $k + 1$, with $bold(v) = bold(L u)^((k))$:
     table.header([*Formulation*], [*$lambda_g$*]),
     [Additive], [$lambda_g$ (fixed or chosen by a rule)],
     [Multiplicative], [$alpha$ (OMR) or $alpha_g$ (MPMR)],
-    [Bayesian MAP, real data], [$2 tau_(s,g) slash (q_g tau_n)$],
-    [Bayesian MAP, complex data], [$tau_(s,g) slash tau_n$],
+    [Bayesian MAP], [$tau_(s,g) slash tau_n$],
   )
 
   With a single parameter ($lambda_g = lambda$ for all $g$), $bold(D) = lambda bold(W)$.
@@ -43,10 +42,12 @@ The iterations stop when the relative variation $norm(bold(u)^((k+1)) - bold(u)^
 
 == Weights from the optimality condition
 
-The weights are such that $partial R slash partial v_(i j)^* = W_(i j) v_(i j)$, where $partial slash partial v^*$ is the Wirtinger derivative for complex data and half the ordinary derivative for real data (see the #link("inverse-problems.html")[notations]). This turns the non-quadratic penalty into a sequence of quadratic ones, with the same (real, positive) weights in both cases:
+The weights are such that $partial (s R) slash partial v_(i j)^* = W_(i j) v_(i j)$, where $partial slash partial v^*$ is the Wirtinger derivative for complex data and half the ordinary derivative for real data (see the #link("inverse-problems.html")[notations]). This turns the non-quadratic penalty into a sequence of quadratic ones, with real and positive weights:
 
-$ ell_q: W_i = q/2 space.hair max(epsilon, abs(v_i))^(q-2), $
-$ ell_(p q): W_(i j) = q/2 space.hair max(epsilon^p, S_i)^(q slash p - 1) dot.c max(epsilon, abs(v_(i j)))^(p - 2), quad S_i = sum_j abs(v_(i j))^p. $
+$ ell_q: W_i = a space.hair max(epsilon, abs(v_i))^(q-2), $
+$ ell_(p q): W_(i j) = a space.hair max(epsilon^p, S_i)^(q slash p - 1) dot.c max(epsilon, abs(v_(i j)))^(p - 2), quad S_i = sum_j abs(v_(i j))^p. $
+
+where $a = s q slash 2$, i.e. $a = 1$ for real data and $a = q slash 2$ for complex data. The difference between the two fields is thus entirely contained in the weights: $lambda = tau_s slash tau_n$ in both cases, and the precision of the equivalent Gaussian prior of $v_i$ is $tau_n lambda W_i = tau_s W_i$.
 
 The damping $epsilon$ avoids divisions by zero for $q < 2$; it is set once and for all to the 5 % quantile of $abs(bold(L u)^((0)))$, per group. For quadratic terms, $bold(W) = bold(I)$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
 

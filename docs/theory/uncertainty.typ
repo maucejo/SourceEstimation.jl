@@ -21,7 +21,7 @@ where the posterior mean $hat(bold(u))$, i.e. the solution of the IR algorithm, 
 
 $ hat(bold(u)) = tau_n bold(Sigma) bold(H)^sf(H) bold(y), quad bold(Sigma) = tau_n^(-1) bold(A)^(-1), quad bold(A) = bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D) bold(L). $
 
-The distribution is a real normal distribution for real data, a circular complex normal distribution for complex data. $bold(H)$ is the whitened operator ($bold(M)^sf(H)$ being the transpose or the conjugate transpose, so that $bold(A)$ is symmetric or Hermitian positive definite) and $tau_n$ is the noise precision. The matrix $bold(D) = "diag"(lambda_1 bold(W)_1, dots, lambda_G bold(W)_G)$ contains the IR weights $bold(W)_g$ of the last linear solve, scaled by the effective regularization parameter $lambda_g$ of each group (see the #link("algorithms.html#fixed-point")[fixed point of the IR algorithm]):
+The distribution is a real normal distribution for real data, a circular complex normal distribution for complex data. $bold(H)$ is the whitened operator ($bold(M)^sf(H)$ being the transpose or the conjugate transpose, so that $bold(A)$ is symmetric or Hermitian positive definite) and $tau_n$ is the noise precision. The matrix $bold(D) = "diag"(lambda_1 bold(W)_1, dots, lambda_G bold(W)_G)$ contains the IR weights $bold(W)_g$ of the last linear solve, scaled by the regularization parameter $lambda_g$ of each group (see the #link("algorithms.html#fixed-point")[fixed point of the IR algorithm]):
 
 #table(
   columns: (auto, auto, auto),
@@ -35,8 +35,7 @@ The distribution is a real normal distribution for real data, a circular complex
   [$alpha$ (OMR) or $alpha_g$ (MPMR)],
   [$1$ with $bold(R)$, estimated otherwise (#link(<noise-precision>)[below])],
 
-  [Bayesian MAP, real data], [$2 tau_(s,g) slash (q_g tau_n)$], [estimated or fixed],
-  [Bayesian MAP, complex data], [$tau_(s,g) slash tau_n$], [estimated or fixed],
+  [Bayesian MAP], [$tau_(s,g) slash tau_n$], [estimated or fixed],
   [Bayesian ARD],
   [no IR weights: $bold(D) = bold(tau) slash tau_n$ (element-wise prior precisions)],
   [estimated or fixed],
@@ -52,15 +51,15 @@ which is the matrix of the last linear solve up to the factor $tau_n$.
 
 = Hyperparameters for a known regularization parameter <noise-precision>
 
-The additive and multiplicative formulations give $hat(bold(u))$ and $bold(D)$, but not the noise and signal precisions. These are recovered from the #link("bayesian.html#hierarchical-model")[hierarchical Bayesian model]. With fixed hyperparameters, its MAP estimate is the problem solved by the IR algorithm, $norm(bold(r))^2 + sum_g lambda_g norm(bold(v)_g)_(q_g)^(q_g)$ with $bold(r) = bold(y) - bold(H u)$ and $bold(v)_g = bold(L)_g bold(u)_g$. For a mixed norm `Lpq`, $q_g$ is the outer exponent $q$. The model differs between real and complex data. With $c = 1 slash 2$ and $phi_g = 1 slash q_g$ for real data, and $c = phi_g = 1$ for complex data, the likelihood is proportional to $exp(-c tau_n norm(bold(r))^2)$, the prior of group $g$ to $exp(-phi_g tau_(s,g) norm(bold(v)_g)_(q_g)^(q_g))$, and:
+The additive and multiplicative formulations give $hat(bold(u))$ and $bold(D)$, but not the noise and signal precisions. These are recovered from the #link("bayesian.html#hierarchical-model")[hierarchical Bayesian model]. With fixed hyperparameters, its MAP estimate is the problem solved by the IR algorithm, $norm(bold(r))^2 + sum_g lambda_g s_g norm(bold(v)_g)_(q_g)^(q_g)$ with $s_g = phi_g slash c$, $bold(r) = bold(y) - bold(H u)$ and $bold(v)_g = bold(L)_g bold(u)_g$. For a mixed norm `Lpq`, $q_g$ is the outer exponent $q$. The model differs between real and complex data. With $c = 1 slash 2$ and $phi_g = 1 slash q_g$ for real data, and $c = phi_g = 1$ for complex data, the likelihood is proportional to $exp(-c tau_n norm(bold(r))^2)$, the prior of group $g$ to $exp(-phi_g tau_(s,g) norm(bold(v)_g)_(q_g)^(q_g))$, and:
 
-$ lambda_g = (phi_g tau_(s,g)) / (c tau_n). $
+$ lambda_g = tau_(s,g) / tau_n. $
 
-*Noise precision.* When $bold(R)$ is given, it is taken as the exact noise covariance of the data, so that the whitened noise has unit variance and $tau_n = 1$. When $bold(R)$ is not known, the hyperparameters are estimated from the data, with the weights $bold(W)_g$ of the last linear solve held fixed. In the Gaussian approximation, the prior of group $g$ is proportional to $exp(-c tau_(u,g) bold(v)_g^sf(H) bold(W)_g bold(v)_g)$, where $tau_(u,g)$ is the precision of the approximated prior, and the IR problem is its MAP estimate for $lambda_g = tau_(u,g) slash tau_n$. With $p(tau) prop 1 slash tau$ for each precision, i.e. a flat prior on its logarithm, Bayes' rule gives, for the density of $(log tau_n, log bold(tau)_u)$,
+*Noise precision.* When $bold(R)$ is given, it is taken as the exact noise covariance of the data, so that the whitened noise has unit variance and $tau_n = 1$. When $bold(R)$ is not known, the hyperparameters are estimated from the data, with the weights $bold(W)_g$ of the last linear solve held fixed. In the Gaussian approximation, the prior of group $g$ is proportional to $exp(-c tau_(s,g) bold(v)_g^sf(H) bold(W)_g bold(v)_g)$: its precision is $tau_(s,g) bold(W)_g$. With $p(tau) prop 1 slash tau$ for each precision, i.e. a flat prior on its logarithm, Bayes' rule gives, for the density of $(log tau_n, log bold(tau)_s)$,
 
-$ p(log tau_n, log bold(tau)_u | bold(y)) prop p(bold(y) | tau_n, bold(tau)_u) = integral_bold(u) p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau)_u) space.hair d bold(u). $
+$ p(log tau_n, log bold(tau)_s | bold(y)) prop p(bold(y) | tau_n, bold(tau)_s) = integral_bold(u) p(bold(y) | bold(u), tau_n) space.hair p(bold(u) | bold(tau)_s) space.hair d bold(u). $
 
-All the distributions being normal (real or circular complex), the data follow a normal distribution of zero mean and covariance $bold(H) (bold(L)^sf(H) bold(D)_u bold(L))^(-1) bold(H)^sf(H) + tau_n^(-1) bold(I)$, with $bold(D)_u = "diag"(tau_(u,1) bold(W)_1, dots, tau_(u,G) bold(W)_G)$. The regularization parameters being known, $bold(D)_u = tau_n bold(D)$, so that this covariance is $tau_n^(-1) bold(Sigma)_y$ with $bold(Sigma)_y = bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)$, and the MAP estimate of $(tau_n, bold(tau)_u)$ reduces to the maximization over $tau_n$ of:
+All the distributions being normal (real or circular complex), the data follow a normal distribution of zero mean and covariance $bold(H) (bold(L)^sf(H) bold(D)_s bold(L))^(-1) bold(H)^sf(H) + tau_n^(-1) bold(I)$, with $bold(D)_s = "diag"(tau_(s,1) bold(W)_1, dots, tau_(s,G) bold(W)_G)$. The regularization parameters being known, $bold(D)_s = tau_n bold(D)$, so that this covariance is $tau_n^(-1) bold(Sigma)_y$ with $bold(Sigma)_y = bold(I) + bold(H) (bold(L)^sf(H) bold(D) bold(L))^(-1) bold(H)^sf(H)$, and the MAP estimate of $(tau_n, bold(tau)_s)$ reduces to the maximization over $tau_n$ of:
 
 $ log p(log tau_n | bold(y)) = nu log tau_n - c tau_n Q_y + "const", quad Q_y = bold(y)^sf(H) bold(Sigma)_y^(-1) bold(y) = bold(y)^sf(H) (bold(y) - bold(H) hat(bold(u))), $
 
@@ -70,20 +69,20 @@ $ hat(tau)_n = nu / (c Q_y) = N / Q_y, quad hat(tau)_(u,g) = lambda_g hat(tau)_n
 
 The factors $nu$ and $c$ differ between real and complex data, but their ratio is the same: $hat(tau)_n = N slash Q_y$ in both cases, $N$ counting real or complex data. The Bayesian formulation uses the same #link("bayesian.html#hyperpriors")[hyperpriors] and gives the same value for $b -> 0$.
 
-*Signal precisions.* The precision $tau_(u,g)$ of the approximated prior is not the precision $tau_(s,g)$ of the generalized Gaussian prior of the Bayesian formulation. Both give the same MAP estimate, $lambda_g = tau_(u,g) slash tau_n = phi_g tau_(s,g) slash (c tau_n)$, hence $hat(tau)_(s,g) = c hat(tau)_(u,g) slash phi_g$:
+*Signal precisions.* $hat(tau)_(s,g) = lambda_g hat(tau)_n$ is the precision of the generalized Gaussian prior of the Bayesian formulation, for real and complex data:
 
 #table(
   columns: (auto, 1fr, 1fr),
   align: left,
   table.header([], [*Real data*], [*Complex data*]),
-  [$lambda_g$], [$tau_(u,g) slash tau_n = 2 tau_(s,g) slash (q_g tau_n)$], [$tau_(u,g) slash tau_n = tau_(s,g) slash tau_n$],
+  [Weights $W_i$ ($ell_q$, without damping)], [$abs(v_i)^(q_g - 2)$], [$q_g / 2 abs(v_i)^(q_g - 2)$],
   [$log p(tau_n | bold(y))$], [$N/2 log tau_n - tau_n Q_y slash 2$], [$N log tau_n - tau_n Q_y$],
   [Noise precision $hat(tau)_n$], [$N slash Q_y$], [$N slash Q_y$],
-  [Precision of the approximated prior $hat(tau)_(u,g)$], [$lambda_g hat(tau)_n$], [$lambda_g hat(tau)_n$],
-  [Signal precision $hat(tau)_(s,g)$], [$q_g lambda_g hat(tau)_n slash 2$], [$lambda_g hat(tau)_n$],
+  [Signal precision $hat(tau)_(s,g)$], [$lambda_g hat(tau)_n$], [$lambda_g hat(tau)_n$],
+  [Precision of the approximated prior], [$hat(tau)_(s,g) bold(W)_g$], [$hat(tau)_(s,g) bold(W)_g$],
 )
 
-The signal precisions differ between real and complex data unless $q_g = 2$, where $hat(tau)_(s,g) = hat(tau)_(u,g) = lambda_g hat(tau)_n$ for both fields. In terms of $tau_(u,g)$, the posterior precision reads $bold(Tau) = tau_n bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D)_u bold(L)$. Only $tau_(s,g)$ is returned, for consistency with the Bayesian formulation. $hat(tau)_(u,g) = lambda_g hat(tau)_n$ is obtained from `sol.λ` and `sol.hyper.τn`, or in general as $c hat(tau)_(s,g) slash phi_g$.
+The posterior precision also reads $bold(Tau) = tau_n bold(H)^sf(H) bold(H) + bold(L)^sf(H) bold(D)_s bold(L)$. The second term, the contribution of the prior, is given by `prior_precision`.
 
 When the frequencies are solved one by one, the hyperparameters are estimated for each frequency. They are returned in `sol.hyper.τn` and `sol.hyper.τs` (one value per group).
 

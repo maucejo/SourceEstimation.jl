@@ -5,7 +5,7 @@ Result of [`solve`](@ref). See [`posterior_std`](@ref), [`posterior_covariance`]
 
 **Fields**
 - `u` - `AbstractVector` or `AbstractMatrix`: reconstructed unknown (vector, or `nu × ns` matrix, with the layout of the problem)
-- `λ` - `Real` or `Vector{<:Real}`: final regularization parameter(s) — the adaptive one for the multiplicative formulations, `τs_g / τn` for the Bayesian formulation (MAP `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data, `‖y - Hu‖²_R + Σ_g λ_g‖L_g u_g‖_q^q` for complex data)
+- `λ` - `Real` or `Vector{<:Real}`: final regularization parameter(s) — always `τs_g / τn`: fixed or selected by a rule for the additive formulation, adaptive for the multiplicative ones, ratio of the estimated precisions for the Bayesian one (problem `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data, `‖y - Hu‖²_R + Σ_g λ_g‖L_g u_g‖_q^q` for complex data)
 - `hyper` - `NamedTuple`: other estimated quantities noise precision `τn` and signal precisions `τs` (one per group) for every formulation, shape parameters `q` for the Bayesian formulation
 - `iterations` - `Int`: number of iterations of the outer loop
 - `converged` - `Bool`: whether the stopping criterion was met

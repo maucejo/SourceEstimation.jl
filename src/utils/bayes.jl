@@ -12,7 +12,7 @@
 # the MAP in u is
 #     real:    ½‖r‖² + Σ_g (λ_g/q_g) ‖v_g‖_q^q
 #     complex:  ‖r‖² + Σ_g  λ_g      ‖v_g‖_q^q
-# i.e. ‖r‖² + Σ_g λu_g ‖v_g‖_q^q with λu_g = φ_g τs_g / (c τn) (= 2λ_g/q_g real, λ_g complex).
+# i.e. ‖r‖² + Σ_g λ_g s_g ‖v_g‖_q^q with s_g = φ_g / c (2/q_g real, 1 complex: `penalty_scale`). It is the problem of all the formulations: the scale s is included in the IR weights and in the penalties (`reweight!`), so that λ_g = τs_g / τn, D = λW and the prior precision τs W hold for real and complex data.
 
 """Field of the data, selecting the real or complex Bayesian model."""
 abstract type Field end
@@ -37,6 +37,14 @@ prior_dimension(::ComplexField) = 2
 # Factor φ of the norm in the prior exponent: φ τs ‖v‖_q^q
 prior_factor(::RealField, q) = 1 / q
 prior_factor(::ComplexField, q) = one(q)
+
+# Scale s = φ / c of a penalty ‖v‖_q^q with respect to the misfit ‖r‖²: the problem solved is ‖r‖² + λ s ‖v‖_q^q, with λ = τs / τn
+penalty_scale(::RealField, q) = 2 / q
+penalty_scale(::ComplexField, q) = one(q)
+
+# Factor s q/2 of the IR weights, derivative of s ‖v‖_q^q with respect to v̄: W = s q/2 |v|^(q-2)
+weight_scale(::RealField, q) = one(q)
+weight_scale(::ComplexField, q) = q / 2
 
 # Hyperpriors, common to the MAP and to the Gibbs sampler except for the rate of the shapes (theory page "Bayesian regularization", section "Hyperpriors"):
 #

@@ -94,9 +94,11 @@ where $bold(u)_g$ gathers the rows of the group $g$ and each group has its own t
 
 The additive formulation (`Additive(prior; λ)`) is the generalized Tikhonov regularization @Aucejo2014:
 
-$ hat(bold(u)) = limits("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair cal(R)(bold(u)). $ <eq-additive>
+$ hat(bold(u)) = limits("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + lambda space.hair s space.hair cal(R)(bold(u)), quad s = cases(2 slash q & "for real data", 1 & "for complex data"). $ <eq-additive>
 
-The parameter $lambda$ sets the balance between the data and the prior, since a small value favors the data (noisy, under-regularized solution), while a large one promotes the prior (over-smoothed or over-sparse solution). It has no universal value, since it depends on the noise level, on the scaling of $bold(H)$ and on the regularization term. It is either fixed by the user or selected by one of the #link(<parameter-choice>)[parameter choice rules] at each iteration of the #link("algorithms.html")[IR algorithm]. With groups, $cal(R) = sum_g cal(R)_g$ and this parameter is common to all the groups.
+$q$ is the exponent of the norm (the outer one for a mixed norm `Lpq`). The scale $s$ makes $lambda$ independent of the nature of the data: it is always the ratio $tau_s slash tau_n$ of the precisions of the prior and of the noise in the #link("bayesian.html#hierarchical-model")[Bayesian model], and the weights of the #link("algorithms.html#weights-from-the-optimality-condition")[IR algorithm] follow the same convention. For real data, the problem reads $1/2 norm(bold(y) - bold(H space.hair u))_2^2 + lambda / q norm(bold(L u))_q^q$, i.e. the usual form of the LASSO for $q = 1$. The scale is equal to 1 for quadratic terms.
+
+The parameter $lambda$ sets the balance between the data and the prior, since a small value favors the data (noisy, under-regularized solution), while a large one promotes the prior (over-smoothed or over-sparse solution). It has no universal value, since it depends on the noise level, on the scaling of $bold(H)$ and on the regularization term. It is either fixed by the user or selected by one of the #link(<parameter-choice>)[parameter choice rules] at each iteration of the #link("algorithms.html")[IR algorithm]. With groups, $s space.hair cal(R)$ becomes $sum_g s_g cal(R)_g$ and this parameter is common to all the groups.
 
 For quadratic terms only, @eq-additive has the closed-form solution
 
@@ -108,7 +110,7 @@ a single linear solve is performed.
 
 When the regularization term is split into groups, each group can receive its own parameter $lambda_g$:
 
-$ hat(bold(u)) = limits("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + sum_g lambda_g cal(R)_g (bold(L)_g bold(u)_g). $
+$ hat(bold(u)) = limits("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 + sum_g lambda_g s_g cal(R)_g (bold(L)_g bold(u)_g). $
 
 This *multi-parameter* regularization is obtained by passing a vector `λ`, with one value per group. The parameter choice rules below select a single parameter: the $lambda_g$ must therefore be fixed by the user. For quadratic terms only, the closed-form solution becomes
 
@@ -214,7 +216,7 @@ Two rules are only used to *initialize* the iterative algorithms, including thos
 
 / Heuristic (`Heuristic()`): the geometric mean of the extreme eigenvalues of $(bold(H L)^(-1))^sf(H) (bold(H L)^(-1))$, i.e. of the extreme admissible values of the parameter @Aucejo2017 @Aucejo2018b. For sparse operators, the eigenvalues are estimated by power iterations without assembling the matrix.
 
-/ $lambda_"max"$ (`LambdaMax()`): $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$, the smallest value for which the $ell_1$-regularized solution is zero @Kim2007.
+/ $lambda_"max"$ (`LambdaMax()`): $lambda = norm(2 bold(H)^sf(H) bold(y))_infinity$, the smallest value for which the $ell_1$-regularized solution of a complex problem is zero @Kim2007 (twice the smallest one for real data, with the convention of @eq-additive).
 
 = Multiplicative formulations <multiplicative-formulations>
 
@@ -222,11 +224,11 @@ The multiplicative regularization removes the choice of the regularization param
 
 $ hat(bold(u)) = limits("argmin")_bold(u) J(bold(u)) = norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u)). $ <eq-omr>
 
-Writing the first-order optimality condition $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data) with $nabla_(bold(u)^*) cal(R) = bold(L)^sf(H) bold(W L u)$ (see the #link("algorithms.html")[IR weights]) gives
+Writing the first-order optimality condition $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data) with $nabla_(bold(u)^*) (s cal(R)) = bold(L)^sf(H) bold(W L u)$ (see the #link("algorithms.html")[IR weights]) gives
 
-$ (bold(H)^sf(H) bold(H) + alpha space.hair bold(L)^sf(H) bold(W L)) bold(u) = bold(H)^sf(H) bold(y), quad alpha = (norm(bold(y) - bold(H space.hair u))_2^2) / (cal(R)(bold(u))). $
+$ (bold(H)^sf(H) bold(H) + alpha space.hair bold(L)^sf(H) bold(W L)) bold(u) = bold(H)^sf(H) bold(y), quad alpha = (norm(bold(y) - bold(H space.hair u))_2^2) / (s space.hair cal(R)(bold(u))). $
 
-The problem is thus equivalent to an additive regularization whose parameter $alpha$ is *adaptive*. The regularization parameter $alpha$ is updated at each iteration from the current residual and penalty, without any user input. Since multiplying $cal(R)$ by a constant does not change the minimizer of @eq-omr, the result does not depend on the scaling of the regularization term either. This is the *ordinary multiplicative regularization* (OMR), `Multiplicative(prior)`, with $cal(R) = sum_g cal(R)_g$ for groups, i.e. a common parameter for all the groups. It extends to space–frequency mixed norms @Aucejo2018b @Aucejo2020b and to the space–time domain @Aucejo2019b.
+The problem is thus equivalent to an additive regularization whose parameter $alpha$ is *adaptive*. The regularization parameter $alpha$ is updated at each iteration from the current residual and penalty, without any user input. Since multiplying $cal(R)$ by a constant does not change the minimizer of @eq-omr, the result does not depend on the scaling of the regularization term either. This is the *ordinary multiplicative regularization* (OMR), `Multiplicative(prior)`, with $s space.hair cal(R) = sum_g s_g cal(R)_g$ for groups, i.e. a common parameter for all the groups. It extends to space–frequency mixed norms @Aucejo2018b @Aucejo2020b and to the space–time domain @Aucejo2019b.
 
 == Multi-parameter multiplicative regularization <mpmr>
 
@@ -236,7 +238,7 @@ $ hat(bold(u)) = op("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2^2 d
 
 The optimality condition now yields one adaptive parameter per group:
 
-$ alpha_g = norm(bold(y) - bold(H space.hair u))_2^2 / (cal(R)_g (bold(L)_g bold(u)_g)), $
+$ alpha_g = norm(bold(y) - bold(H space.hair u))_2^2 / (s_g cal(R)_g (bold(L)_g bold(u)_g)), $
 
 so that each region is regularized according to its own penalty, without having to tune several parameters by hand.
 

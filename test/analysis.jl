@@ -28,9 +28,8 @@ const TRACED = (Additive(Lq(2.0); λ = GCV()), Additive(Lq(1.0); λ = GCV()), Ad
         @test s.u == s0.u && s.λ == s0.λ && s.history == s0.history       # same iterations
         n = max(s.iterations, 1)
         @test length(t.misfit) == size(t.penalty, 2) == size(t.λ, 2) == n
-        # D = λW is computed on demand, with the factor of the last linear solve
-        real_map = T <: Real && f isa Bayesian && !(f.prior isa ARD)
-        f.prior isa ARD || @test w.λ ≈ (real_map ? 2 ./ s.hyper.q : 1.0) .* s.λ .* ones(length(w.λ))   # factor of the conventions of the prior
+        # λ = τs / τn and D = λW, computed on demand
+        @test w.λ ≈ s.λ .* ones(size(w.λ)) ≈ s.hyper.τs ./ s.hyper.τn
         @test propertynames(w) == (:W, :λ, :D, :reg) && !(:D in fieldnames(SolverWeights))
         # last iteration, in the units of the problem
         @test t.misfit[end] ≈ sum(abs2, y - H * s.u) / σ2 rtol = 1e-8 atol = 1e-20   # interpolated data: rounding errors
@@ -41,7 +40,7 @@ const TRACED = (Additive(Lq(2.0); λ = GCV()), Additive(Lq(1.0); λ = GCV()), Ad
             @test t.penalty[g, end] ≈ sum(x -> abs(x)^q, v) rtol = 1e-8
         end
         if f.prior isa ARD
-            @test w.W ≈ w.D ≈ reshape(s.λ, :, 1)
+            @test all(isone, w.W) && w.D ≈ reshape(s.λ, :, 1)
             @test t.λ[:, end] ≈ [minimum(s.λ), sort(vec(s.λ))[6] / 2 + sort(vec(s.λ))[7] / 2, maximum(s.λ)]
         else
             @test t.λ[:, end] ≈ vcat(s.λ)
@@ -65,17 +64,18 @@ const TRACED = (Additive(Lq(2.0); λ = GCV()), Additive(Lq(1.0); λ = GCV()), Ad
         @test issorted(fa.γ; rev = true) && all(0 .<= fa.factors .<= 1)
     end
     # weights of an ℓq term, and units
-    H, y = analysis_problem()
-    for f in (Multiplicative(Lq(0.5)), Bayesian(Lq(1.0)))
+    for T in (Float64, ComplexF64), f in (Multiplicative(Lq(0.5)), Bayesian(Lq(1.0)))
+        H, y = analysis_problem(; T)
         s = solve(InverseProblem(H, y), f; trace = true)
         q = f isa Bayesian ? only(s.hyper.q) : 0.5
         i = argmax(abs.(s.u))
-        @test s.weights.W[i] ≈ q / 2 * abs(s.u[i])^(q - 2) rtol = 1e-5
+        @test s.weights.W[i] ≈ (T <: Real ? 1 : q / 2) * abs(s.u[i])^(q - 2) rtol = 1e-5
         @test s.weights.D ≈ (s.weights.D[1] / s.weights.W[1]) .* s.weights.W
         sb = solve(InverseProblem(1e3 .* H, y), f; trace = true)               # u → u / 1000
         @test sb.weights.W ≈ s.weights.W .* 1e-3^(q - 2) rtol = 1e-4
         @test sb.trace.misfit ≈ s.trace.misfit rtol = 1e-4
     end
+    H, y = analysis_problem()
     # one trace per frequency, or a single one for a coupled or an assembled problem
     Hs = [analysis_problem(seed = j)[1] for j in 1:3]
     Y = reduce(hcat, [analysis_problem(seed = j)[2] for j in 1:3])
@@ -245,4 +245,39 @@ end
     s = quiet(() -> solve(p, Multiplicative(Lq(1.0; L = diff_operator(12, 1)))))
     s.weights.W[1] = Inf
     @test_throws "infinite weights" prior_precision(s)
+end
+
+@testset "Convention of the regularization parameter: λ = τs/τn, prior precision τs W" begin
+    quiet(g) = with_logger(g, NullLogger())
+    for T in (Float64, ComplexF64)
+        H, y = analysis_problem(; T)
+        prob = InverseProblem(H, y)
+        rows = [1:6, 7:12]
+        for f in (Additive(ANALYSIS_LQ_GROUPS; λ = [0.01, 0.1]), Multiplicative(ANALYSIS_LQ_GROUPS; multiparameter = true), Bayesian(ANALYSIS_LQ_GROUPS))
+            s = quiet(() -> solve(prob, f))
+            @test s.λ ≈ s.hyper.τs ./ s.hyper.τn
+            for (g, r) in enumerate(rows)
+                @test diag(prior_precision(s))[r] ≈ s.hyper.τs[g] .* s.weights.W[r]
+            end
+        end
+        # objective of the additive formulation, ½‖r‖² + (λ/q)‖u‖_q^q (real), ‖r‖² + λ‖u‖_q^q (complex), and of the MAP with λ = τs/τn: stationary for the components whose weights are not damped
+        q = 1.5
+        c, φ, a = T <: Real ? (1 / 2, 1 / q, 1) : (1, 1, q / 2)
+        misfit(u) = c * sum(abs2, y - H * u)
+        prior(u, λ) = λ * φ * sum(x -> abs(x)^q, u)
+        for (f, λ) in ((Additive(Lq(q); λ = 0.3), 0.3), (Bayesian(Lq(q); q = Fixed(), τs = 2.0, τn = 5.0), 0.4))
+            s = solve(prob, f)
+            @test only(s.λ) ≈ λ
+            free = findall(isapprox.(vec(s.weights.W), a .* abs.(s.u) .^ (q - 2); rtol = 1e-6))
+            @test length(free) >= 4
+            for i in free
+                d = zeros(T, 12)
+                d[i] = 1e-4 * s.u[i]
+                @test misfit(s.u + d) - misfit(s.u - d) ≈ prior(s.u - d, λ) - prior(s.u + d, λ) rtol = 1e-4
+            end
+        end
+    end
+    # LASSO: ½‖y - u‖² + λ‖u‖₁ → soft threshold λ (real data; the smallest component is damped)
+    y = [2.0, -1.0, 0.7]
+    @test solve(InverseProblem(Matrix(1.0I, 3, 3), y), Additive(Lq(1.0); λ = 0.3)).u[1:2] ≈ [1.7, -0.7] rtol = 1e-6
 end

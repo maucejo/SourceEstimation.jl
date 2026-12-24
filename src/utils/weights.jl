@@ -72,26 +72,28 @@ dampings(R::Regularization, V) = [damping(view(V, rows, :)) for rows in R.rows]
 
 # Weights -------------------------------------------------------------------------------
 #
-# `reweight!(W, term, V, ε)` fills W (same size as V = L_g U_g) with the weights given by the first-order optimality condition, ∂R/∂v̄ = W ⊙ v, and returns R(V).
+# `reweight!(W, term, V, ε)` fills W (same size as V = L_g U_g) with the weights given by the first-order optimality condition, ∂(s R)/∂v̄ = W ⊙ v, and returns s R(V). The scale s depends on the field of the data (2/q real, 1 complex, see `penalty_scale` in `bayes.jl`): W = |v|^(q-2) for real data, (q/2)|v|^(q-2) for complex data.
 function reweight!(W, t::Lq, V, ε)
-    q = t.q
-    @. W = (q / 2) * max(ε, abs(V))^(q - 2)
-    return penalty(t, V)
+    q, F = t.q, field(eltype(V))
+    a = weight_scale(F, q)
+    @. W = a * max(ε, abs(V))^(q - 2)
+    return penalty_scale(F, q) * penalty(t, V)
 end
 
-# W is filled in place: `W` is a view on the rows of the group (see the method on `Regularization`), and `Wm` is that view or, for a vectorized problem, a reshaped view of it (no copy). `@.` turns the assignment into `Wm[i, :] .= …`, which writes into `W`. Weights of the first-order optimality condition, ∂R/∂v̄ᵢⱼ = Wᵢⱼ vᵢⱼ with R = Σᵢ Sᵢ^(q/p), Sᵢ = Σⱼ |vᵢⱼ|^p:  Wᵢⱼ = (q/2) max(ε^p, Sᵢ)^(q/p − 1) · max(ε, |vᵢⱼ|)^(p − 2).
+# W is filled in place: `W` is a view on the rows of the group (see the method on `Regularization`), and `Wm` is that view or, for a vectorized problem, a reshaped view of it (no copy). `@.` turns the assignment into `Wm[i, :] .= …`, which writes into `W`. Weights of the first-order optimality condition, ∂(s R)/∂v̄ᵢⱼ = Wᵢⱼ vᵢⱼ with R = Σᵢ Sᵢ^(q/p), Sᵢ = Σⱼ |vᵢⱼ|^p:  Wᵢⱼ = (s q/2) max(ε^p, Sᵢ)^(q/p − 1) · max(ε, |vᵢⱼ|)^(p − 2).
 function reweight!(W, t::Lpq, V, ε)
-    p, q = t.p, t.q
+    p, q, F = t.p, t.q, field(eltype(V))
+    a = weight_scale(F, q)
     Vm, Wm = mixed_layout(t, V), mixed_layout(t, W)
     for i in axes(Vm, 1)
         row = view(Vm, i, :)
-        ws = (q / 2) * max(ε^p, sum(x -> abs(x)^p, row))^(q / p - 1)   # weight of row i
+        ws = a * max(ε^p, sum(x -> abs(x)^p, row))^(q / p - 1)   # weight of row i
         @. Wm[i, :] = ws * max(ε, abs(row))^(p - 2)                     # × element weights
     end
-    return penalty(t, V) # the penalty R_g is returned; W has been filled in place
+    return penalty_scale(F, q) * penalty(t, V) # W has been filled in place
 end
 
-# Fills W (size of L U) group by group, through views on the rows of each group, and the group penalties P. The returned (W, P) are the arrays given as input.
+# Fills W (size of L U) group by group, through views on the rows of each group, and the scaled group penalties P = s_g R_g. The returned (W, P) are the arrays given as input.
 function reweight!(W, P, R::Regularization, V, ε)
     for g in eachindex(R.terms)
         rows = R.rows[g]

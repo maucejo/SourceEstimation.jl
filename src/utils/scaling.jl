@@ -76,7 +76,7 @@ scaled_gram(G::Matrix, a) = a .* G
 # Original → normalized units
 normalized_noise(::Estimated, s::Normalization) = Estimated()
 normalized_noise(τn::Real, s::Normalization) = τn * s.y^2
-# Parameter of ‖y - Hu‖² + λ ‖L u‖_q^q
+# Parameter λ of a term ‖L u‖_q^q
 normalized_parameter(λ::Real, s::Normalization, q = 2) = λ * s.u^q / s.y^2
 normalized_parameter(rule, s::Normalization, q = 2) = rule               # parameter choice rule, default
 # Rules using the noise level: variance of the whitened noise in normalized units

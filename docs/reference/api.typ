@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.5.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.6.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
@@ -56,7 +56,7 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-UPRE>)[`UPRE`]], [type], [Parameter choice rules], [Unbiased Predictive Risk Estimator: the parameter minimizing an unbiased estimate of the predictive risk `E‖H(u - u_true)‖² / m` (Lin & Wohlberg, SSIAI 2008).],
   [#link(<api-SCurve>)[`SCurve`]], [type], [Parameter choice rules], [S-curve (Kolehmainen et al., Inverse Problems 2012; Hämäläinen et al., SIAM J. Sci. Comput. 2013): the parameter for which the regularization term of the solution is equal to a level known a priori, `R(L u) = level`, e.g.],
   [#link(<api-Heuristic>)[`Heuristic`]], [type], [Parameter choice rules], [Heuristic initial value of the regularization parameter (Aucejo & De Smet, MSSP 2017): the geometric mean of the extreme admissible values derived from the (generalized) singular values of `(H, L)`.],
-  [#link(<api-LambdaMax>)[`LambdaMax`]], [type], [Parameter choice rules], [Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007).],
+  [#link(<api-LambdaMax>)[`LambdaMax`]], [type], [Parameter choice rules], [Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution of a complex problem is zero, i.e.],
   [#link(<api-MarginalMAP>)[`MarginalMAP`]], [type], [Bayesian L-curve], [Interior minimum of the sum `J₁ = ζ + η` of the two branches of the Bayesian L-curve: most probable solution, the noise and prior precisions being integrated out (Antoni et al., 2023, Eq. (26)).],
   [#link(<api-MaximumCurvature>)[`MaximumCurvature`]], [type], [Bayesian L-curve], [Maximum of the signed curvature `κ` of the Bayesian L-curve (Antoni et al., 2023, Eq. (6)).],
   [#link(<api-MinimumSpeed>)[`MinimumSpeed`]], [type], [Bayesian L-curve], [Interior minimum of the squared speed `J₂ = ζ′² + η′²` on the Bayesian L-curve, the curve parameter being `log λ` (Antoni et al., 2023, Eq. (48)): the solution is then the least sensitive to `λ`.],
@@ -705,8 +705,11 @@ Additive(prior; λ = LCurve())
 Additive regularization
 
 ```
-û = argmin ‖y - Hu‖²_{R⁻¹} + Σ_g λ_g R_g(L_g u_g)
+û = argmin ½‖y - Hu‖²_{R⁻¹} + Σ_g (λ_g/q_g) R_g(L_g u_g)      (real data)
+û = argmin  ‖y - Hu‖²_{R⁻¹} + Σ_g  λ_g      R_g(L_g u_g)      (complex data)
 ```
+
+where `R_g` is the norm `‖·‖_q^q` or `‖·‖_{p,q}^q` of the group and `q_g` its exponent `q`. With these conventions, `λ_g = τs_g / τn` is the ratio of the precisions of the prior and of the noise of the #link(<api-Bayesian>)[`Bayesian`] formulation. The two problems are identical for `q_g = 2`; with real data and `q = 1`, `λ` is the usual parameter of the LASSO, `½‖y - Hu‖² + λ‖u‖₁`.
 
 `Lq(2.0)` gives the Tikhonov regularization, `Lq(1.0)` the LASSO, #link(<api-Groups>)[`Groups`] the group generalized Tikhonov regularization (Aucejo, JSV 2014).
 
@@ -749,7 +752,7 @@ Multiplicative(prior; multiparameter = false)
 
 Multiplicative regularization (Aucejo & De Smet, MSSP 2017, 2018) — no regularization parameter to tune beforehand:
 
-- ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g R_g(L_g u_g)`
+- ordinary multiplicative regularization (OMR): `û = argmin ‖y - Hu‖² · Σ_g s_g R_g(L_g u_g)`, with `s_g = 2/q_g` for real data and 1 for complex data (conventions of #link(<api-Additive>)[`Additive`], without effect if all the groups have the same exponent)
 - multi-parameter multiplicative regularization (MPMR): `û = argmin ‖y - Hu‖² · Π_g R_g(L_g u_g)`, which yields one adaptive regularization parameter per group (Aucejo & De Smet, JSV 2020).
 
 *Inputs*
@@ -1208,7 +1211,7 @@ sol = solve(prob, Multiplicative(Lq(1.0)); init = Heuristic()) # default initial
 LambdaMax()
 ```
 
-Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution is zero (Kim et al., IEEE 2007). Only used to initialize iterative algorithms (`init` keyword); default initialization of `Bayesian(ARD())`.
+Initial regularization parameter `λ = ‖2 Hᴴ y‖∞` (whitened `H` and `y`): the smallest value for which the ℓ1-regularized solution of a complex problem is zero, i.e. twice the smallest one for real data (convention of #link(<api-Additive>)[`Additive`]) (Kim et al., IEEE 2007). Only used to initialize iterative algorithms (`init` keyword); default initialization of `Bayesian(ARD())`.
 
 *Example*
 
@@ -1623,7 +1626,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `formulation` - `Formulation`: `Additive`, `Multiplicative` or `Bayesian`
 - `algorithm` - `Algorithm`: resolution algorithm (`IR()` for `Additive` and `Multiplicative`, `MAP()` for `Bayesian`); optional, see `default_algorithm` (`Bayesian(ARD())` uses the element-wise algorithm)
 - `R` - `Nothing`, `UniformScaling`, `Diagonal`, `AbstractVector` or `AbstractMatrix`: known noise covariance — not provided (default, equivalent to `I`), `σ²I`, the noise variances (vector, or matrix with the layout of `y`), or a full covariance (real symmetric or complex Hermitian, positive definite) for correlated measurement channels: `ny × ny` matrix of the measurement points (common to all the samples of matrix data), vector of `ns` such matrices (one per frequency), or `length(y) × length(y)` matrix of all the data in the order of `vec(y)` (not for space–frequency problems, whose frequencies would be coupled). A full matrix of the size of `y` is read as variances unless wrapped in `Symmetric` or `Hermitian`. The data fidelity is `‖y - Hu‖²_{R⁻¹}`, handled by whitening with the Cholesky factor `R = C Cᴴ`
-- `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = 2τs_g / (q_g τn)` (real data) or `λ_g = τs_g / τn` (complex data)
+- `precision` - `Bool`: also return the posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of the Gaussian approximation at the solution (`sol.precision`: dense, sparse for an assembled space–frequency problem, or one `nu × nu` block per frequency for independent or block-diagonal frequencies) and the posterior model (`sol.posterior`) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`], #link(<api-posterior_samples>)[`posterior_samples`] and #link(<api-credible_interval>)[`credible_interval`]. For the additive and multiplicative formulations, `τn = 1` when `R` is given (`R` is then taken as the exact noise covariance); otherwise `τn` is the most probable noise precision given `λ` at the fixed point, `τn = N / yᴴ(y - Hu)` (`sol.hyper.τn`); the signal precisions `sol.hyper.τs` follow from `λ_g = τs_g / τn`
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
 - `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other `ParameterChoice` except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
@@ -1665,7 +1668,7 @@ Result of #link(<api-solve>)[`solve`]. See #link(<api-posterior_std>)[`posterior
 *Fields*
 
 - `u` - `AbstractVector` or `AbstractMatrix`: reconstructed unknown (vector, or `nu × ns` matrix, with the layout of the problem)
-- `λ` - `Real` or `Vector{<:Real}`: final regularization parameter(s) — the adaptive one for the multiplicative formulations, `τs_g / τn` for the Bayesian formulation (MAP `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data, `‖y - Hu‖²_R + Σ_g λ_g‖L_g u_g‖_q^q` for complex data)
+- `λ` - `Real` or `Vector{<:Real}`: final regularization parameter(s) — always `τs_g / τn`: fixed or selected by a rule for the additive formulation, adaptive for the multiplicative ones, ratio of the estimated precisions for the Bayesian one (problem `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data, `‖y - Hu‖²_R + Σ_g λ_g‖L_g u_g‖_q^q` for complex data)
 - `hyper` - `NamedTuple`: other estimated quantities noise precision `τn` and signal precisions `τs` (one per group) for every formulation, shape parameters `q` for the Bayesian formulation
 - `iterations` - `Int`: number of iterations of the outer loop
 - `converged` - `Bool`: whether the stopping criterion was met
@@ -1700,12 +1703,12 @@ posterior_std(sol)            # uses sol.posterior
 SolverWeights
 ```
 
-Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See #link(<api-prior_precision>)[`prior_precision`], #link(<api-prior_analysis>)[`prior_analysis`], #link(<api-filter_analysis>)[`filter_analysis`] and #link(<api-parameter_analysis>)[`parameter_analysis`].
+Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τs Wᵢ))` (`τn D = τs W`), equivalent to the prior of the formulation at the solution. See #link(<api-prior_precision>)[`prior_precision`], #link(<api-prior_analysis>)[`prior_analysis`], #link(<api-filter_analysis>)[`filter_analysis`] and #link(<api-parameter_analysis>)[`parameter_analysis`].
 
 *Fields*
 
-- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem); for an `ARD` prior, `W` contains the element-wise parameters `Λ` themselves
-- `λ` - `Vector{Float64}`: factor of each group in the last linear solve: the regularization parameter `sol.λ`, except for an `ARD` prior (1) and for the MAP estimate of real data (`2τs/(q τn)`, whereas `sol.λ = τs/τn`)
+- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem): `|v|^(q-2)` for real data and `(q/2)|v|^(q-2)` for complex data for an `Lq` term, up to the damping near zero; ones for an `ARD` prior, whose parameters are element-wise
+- `λ` - `Vector{Float64}` or `Matrix{Float64}`: regularization parameters `sol.λ = τs/τn`, one per group (repeated if the parameter is common to all of them) or element-wise for an `ARD` prior
 
 The property `D` is the matrix `D = λ W`, computed at each access.
 
@@ -1715,7 +1718,7 @@ The property `D` is the matrix `D = λ W`, computed at each access.
 #| eval: false
 sol = solve(prob, Multiplicative(Lq(1.0)))
 sol.weights.W                                    # small where the source is, large elsewhere
-1 ./ sqrt.(sol.hyper.τn .* sol.weights.D)        # standard deviations of the equivalent Gaussian prior
+1 ./ sqrt.(sol.hyper.τs .* sol.weights.W)        # standard deviations of the equivalent Gaussian prior
 ```
 
 ]
