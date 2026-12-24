@@ -76,7 +76,7 @@ sparse = solve(prob, Multiplicative(Lq(0.5)); R)
 sparse.weights
 ```
 
-A non-quadratic problem is solved as a sequence of weighted quadratic problems, and its solution is that of the last one, $min_(bold(u)) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L space.hair u))_2^2$. The field `weights` of the solution contains $bold(W)$ and $lambda$, from which $bold(D) = lambda bold(W)$ is computed on demand (`weights.D`). `solutionplot`, presented at the end of this page, accepts any array:
+A non-quadratic problem is solved as a sequence of weighted quadratic problems, and its solution is that of the last one, $min_(bold(u)) norm(bold(y) - bold(H space.hair u))_2^2 + lambda norm(bold(W)^(1 slash 2) bold(L space.hair u))_2^2$. The field `weights` of the solution gives the weights $bold(W)$ (`weights.W`), the parameter $lambda$ of each group (`weights.λ`) and their product $bold(D) = lambda bold(W)$ (`weights.D`). For the MAP estimate of real data, `weights.λ` is $2 tau_s slash (q tau_n)$, whereas `sol.λ` is $tau_s slash tau_n$: use `weights.D` rather than the product of `sol.λ` and `weights.W`. `solutionplot`, presented at the end of this page, accepts any array:
 
 ```julia
 #| fig-alt-text: "Weights of the last iteration on a logarithmic scale: very small at the position of the force, very large elsewhere."
