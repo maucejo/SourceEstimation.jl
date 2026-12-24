@@ -98,6 +98,7 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-FilterAnalysis>)[`FilterAnalysis`]], [type], [Analysis of the regularization], [Result of #link(<api-filter_analysis>)[`filter_analysis`].],
   [#link(<api-prior_analysis>)[`prior_analysis`]], [function], [Analysis of the regularization], [Prior distribution of the components `v` of `L u` at the solution: parameters of the generalized Gaussian law of each group, `p(v) ∝ exp(-φ τs |v|^q)` (`φ = 1/q` for real data, 1 for complex data), and standard deviations of the equivalent Gaussian law of each component, defined by the weights of the last iteration.],
   [#link(<api-PriorAnalysis>)[`PriorAnalysis`]], [type], [Analysis of the regularization], [Result of #link(<api-prior_analysis>)[`prior_analysis`].],
+  [#link(<api-prior_precision>)[`prior_precision`]], [function], [Analysis of the regularization], [Precision (inverse covariance) `τn Lᴴ D L` of the equivalent Gaussian prior of the unknown at the solution, `D` being the weights of the last iteration (#link(<api-SolverWeights>)[`SolverWeights`]).],
   [#link(<api-relative_error>)[`relative_error`]], [function], [Performance indicators], [Relative error (trueness, in the sense of ISO 5725) of the reconstruction `u` with respect to the reference `uref`, in percent:],
   [#link(<api-correlation>)[`correlation`]], [function], [Performance indicators], [Correlation (cosine similarity of shape) between the reconstruction `u` and the reference `uref`, in percent:],
   [#link(<api-precision_metric>)[`precision_metric`]], [function], [Performance indicators], [Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Τ`): root mean posterior variance of the `n` unknowns,],
@@ -1699,7 +1700,7 @@ posterior_std(sol)            # uses sol.posterior
 SolverWeights
 ```
 
-Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See #link(<api-prior_analysis>)[`prior_analysis`], #link(<api-filter_analysis>)[`filter_analysis`] and #link(<api-parameter_analysis>)[`parameter_analysis`].
+Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See #link(<api-prior_precision>)[`prior_precision`], #link(<api-prior_analysis>)[`prior_analysis`], #link(<api-filter_analysis>)[`filter_analysis`] and #link(<api-parameter_analysis>)[`parameter_analysis`].
 
 *Fields*
 
@@ -2736,6 +2737,42 @@ Result of #link(<api-prior_analysis>)[`prior_analysis`].
 - `rows` - `Vector{Vector{Int}}`: components of each group
 - `τs`, `q` - `Vector{Float64}`: signal precision and shape of the generalized Gaussian prior of each group (`NaN` for the `ARD` prior and for the mixed norms `Lpq`, which have no density common to the components of the group)
 - `smoothed` - `Bool`: `true` if the prior has a smoothing operator, `false` if `L = I` (`v = u`)
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `prior_precision` <api-prior_precision>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+prior_precision(sol; sample = nothing)
+```
+
+Precision (inverse covariance) `τn Lᴴ D L` of the equivalent Gaussian prior of the unknown at the solution, `D` being the weights of the last iteration (#link(<api-SolverWeights>)[`SolverWeights`]). It is the contribution of the prior to the posterior precision `τn (Hᴴ H + Lᴴ D L)`, with the conventions of all the formulations and priors, for real and complex data.
+
+The precision is returned rather than the covariance, which does not exist if `L` is not invertible (e.g. a derivative): the prior is then improper. The weights depend on the solution: this Gaussian law is the local equivalent of the prior, not a law with the covariance of the prior of the formulation. A sparse prior gives a very small variance to the components close to zero.
+
+*Inputs*
+
+- `sol` - `InverseSolution`: solution of any algorithm except #link(<api-Gibbs>)[`Gibbs`]
+- `sample` - `Nothing` or `Integer`: sample (column of `u`), required if there are several ones; omitted for an assembled problem (operator along the samples), whose precision is that of `vec(u)`
+
+*Outputs*
+
+- `Q` - `Diagonal` (`L = I`) or `Hermitian` sparse matrix: prior precision
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Bayesian(Lq(1.0)))
+Q = prior_precision(sol)
+P = inv(Matrix(Q))      # prior covariance, if L is invertible
+```
 
 ]
 

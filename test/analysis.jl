@@ -208,3 +208,41 @@ end
     @test_throws ArgumentError prior_analysis(s)
     @test_throws ArgumentError prior_analysis(s; sample = 3)
 end
+
+@testset "Precision of the equivalent Gaussian prior" begin
+    σ2 = 4e-4
+    quiet(g) = with_logger(g, NullLogger())
+    # posterior precision = contribution of the data + prior precision
+    for T in (Float64, ComplexF64), f in (TRACED..., Bayesian(ANALYSIS_LQ_GROUPS))
+        H, y = analysis_problem(; T)
+        s = quiet(() -> solve(InverseProblem(H, y), f; R = σ2 * I, precision = true))
+        Q = prior_precision(s)
+        @test s.precision ≈ s.hyper.τn .* H' * H ./ σ2 .+ Q rtol = 1e-8
+        @test Q isa (s.weights.reg.L isa SourceEstimation.IdentitySmoothing ? Diagonal : Hermitian)
+        f.prior isa ARD && @test diag(Q) ≈ vec(s.hyper.τs)
+    end
+    # samples: independent, coupled, assembled
+    Hs = [analysis_problem(seed = j)[1] for j in 1:3]
+    Y = reduce(hcat, [analysis_problem(seed = j)[2] for j in 1:3])
+    prob = InverseProblem(Hs, Y)
+    for prior in (Lq(1.0), Lpq(2, 1))
+        s = quiet(() -> solve(prob, Multiplicative(prior); precision = true))
+        for j in 1:3
+            @test s.precision[j] ≈ s.hyper.τn[prior isa Lq ? j : 1] .* Hs[j]' * Hs[j] .+ prior_precision(s; sample = j) rtol = 1e-8
+        end
+        @test_throws ArgumentError prior_precision(s)
+        @test_throws ArgumentError prior_precision(s; sample = 4)
+    end
+    s = quiet(() -> solve(prob, Additive(Lpq(2, 1; Lc = diff_operator(3, 1; npts = 2)); λ = 0.1); precision = true))
+    Q = prior_precision(s)
+    @test size(Q) == (36, 36)
+    @test s.precision ≈ s.hyper.τn .* cat([H' * H for H in Hs]...; dims = (1, 2)) .+ Q rtol = 1e-8
+    # invalid cases
+    p = InverseProblem(Hs[1], Y[:, 1])
+    @test_throws ArgumentError prior_precision(solve(p, Multiplicative(Lq(1.0))); sample = 1)
+    sg = quiet(() -> solve(p, Bayesian(Lq(2.0); q = Fixed()), Gibbs(nsamples = 20, burnin = 5, nchains = 1, rng = Xoshiro(1))))
+    @test_throws "no weights" prior_precision(sg)
+    s = quiet(() -> solve(p, Multiplicative(Lq(1.0; L = diff_operator(12, 1)))))
+    s.weights.W[1] = Inf
+    @test_throws "infinite weights" prior_precision(s)
+end

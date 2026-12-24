@@ -97,7 +97,7 @@ end
 """
     SolverWeights
 
-Weights of the last iteration of an algorithm (field `weights` of the [`InverseSolution`](@ref)). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See [`prior_analysis`](@ref), [`filter_analysis`](@ref) and [`parameter_analysis`](@ref).
+Weights of the last iteration of an algorithm (field `weights` of the [`InverseSolution`](@ref)). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See [`prior_precision`](@ref), [`prior_analysis`](@ref), [`filter_analysis`](@ref) and [`parameter_analysis`](@ref).
 
 **Fields**
 - `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem); for an `ARD` prior, `W` contains the element-wise parameters `Λ` themselves

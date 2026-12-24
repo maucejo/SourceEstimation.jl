@@ -41,7 +41,7 @@ const SECTIONS = [
     ("Visualization", "Plots, provided by the Makie extension of the package: load a Makie backend first, e.g. `using CairoMakie`.",
      [:solutionplot, :solutionplot!, :lcurveplot, :lcurveplot!, :criterionplot, :filterplot, :filterplot!, :convergenceplot, :chainplot, :priorplot, :picardplot, :picardplot!]),
     ("Analysis of the regularization", "Quantities displayed by `lcurveplot`, `criterionplot`, `filterplot` and `priorplot`, available without Makie.",
-     [:parameter_analysis, :ParameterAnalysis, :RuleAnalysis, :filter_analysis, :FilterAnalysis, :prior_analysis, :PriorAnalysis]),
+     [:parameter_analysis, :ParameterAnalysis, :RuleAnalysis, :filter_analysis, :FilterAnalysis, :prior_analysis, :PriorAnalysis, :prior_precision]),
     ("Performance indicators", "Trueness, precision and accuracy of a reconstruction with respect to a reference field.",
      [:relative_error, :correlation, :precision_metric, :accuracy_metric, :performance_ratio]),
 ]

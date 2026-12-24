@@ -15,7 +15,7 @@ This page lists the changes between the versions of `SourceEstimation.jl`. The p
 
 - Visualization functions, provided by the Makie extension (see the #link("../tutorials/visualization.html")[tutorial]): solutions of any nature (`solutionplot`), choice of the regularization parameter (`lcurveplot`, `criterionplot`), filter factors (`filterplot`), convergence of the iterative algorithms (`convergenceplot`) and of the Markov chains (`chainplot`), prior distribution at the solution (`priorplot`).
 - `solve`: the keyword `trace = true` records the residual, the regularization terms and the parameters at each iteration in `sol.trace` (`SolverTrace`).
-- The weights of the last iteration are returned in `sol.weights` (`SolverWeights`).
+- The weights of the last iteration are returned in `sol.weights` (`SolverWeights`), and `prior_precision` gives the precision of the equivalent Gaussian prior of the unknown.
 - `parameter_analysis`, `filter_analysis` and `prior_analysis`: criteria of the parameter choice rules as functions of $lambda$, filter factors with the effective number of parameters of a solution, and prior distribution at the solution, without Makie.
 
 = v0.4.0

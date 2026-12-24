@@ -93,7 +93,7 @@ bayes = solve(prob, Bayesian(Lq(1.0)); trace = true)
 priorplot(bayes)
 ```
 
-On these logarithmic scales, a Gaussian law is a plateau that falls beyond its standard deviation. All the components share the same prior, with a peak at zero and heavy tails, but their equivalent Gaussian laws are very different: at the position of the force, the standard deviation is about 0.6 and the law leaves the component free to reach its value (dotted line); everywhere else, it is 100 times smaller and attracts the components to zero. The curve on the right shows it for all the components. For an `ARD` prior, which has one precision per component, only the equivalent Gaussian laws are drawn. `prior_analysis` returns the values of the figure.
+On these logarithmic scales, a Gaussian law is a plateau that falls beyond its standard deviation. All the components share the same prior, with a peak at zero and heavy tails, but their equivalent Gaussian laws are very different: at the position of the force, the standard deviation is about 0.6 and the law leaves the component free to reach its value (dotted line); everywhere else, it is 100 times smaller and attracts the components to zero. The curve on the right shows it for all the components. For an `ARD` prior, which has one precision per component, only the equivalent Gaussian laws are drawn. `prior_analysis` returns the values of the figure, and `prior_precision` the precision matrix $tau_n bold(L)^H bold(D) bold(L)$ of the equivalent Gaussian prior of $bold(u)$.
 
 = Choosing the regularization parameter
 

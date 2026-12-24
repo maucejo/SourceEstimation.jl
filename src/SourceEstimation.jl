@@ -91,7 +91,7 @@ include("indicators/parameter_analysis.jl") # choice of the parameter, filter fa
 export parameter_analysis, ParameterAnalysis, RuleAnalysis, filter_analysis, FilterAnalysis
 
 include("indicators/prior.jl") # prior distribution at the solution
-export prior_analysis, PriorAnalysis
+export prior_analysis, PriorAnalysis, prior_precision
 
 # Visualization (implemented in the Makie extension, ext/SourceEstimationMakieExt.jl) -----------
 include("visualization/plots.jl")

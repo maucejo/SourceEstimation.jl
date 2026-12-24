@@ -46,17 +46,57 @@ pa.std[argmax(abs.(pa.v))]     # prior standard deviation of the largest compone
 ```
 """
 function prior_analysis(sol::InverseSolution; sample = nothing)
-    persample = sol.weights isa AbstractVector
-    w = solution_weights(sol, persample ? sample : nothing)
+    w, j, k = prior_sample(sol, sample)
+    u = sol.weights isa AbstractVector ? sol.u[:, k] : reshape(sol.u, :, size(w.W, 2))[:, j]
+    laws = [group_law(t, sol.hyper, g, k) for (g, t) in enumerate(w.reg.terms)]
+    d = prior_weights(sol, w, j, k)
+    return PriorAnalysis(apply(w.reg.L, u), 1 ./ sqrt.(d), w.reg.rows, first.(laws), last.(laws), !(w.reg.L isa IdentitySmoothing))
+end
+
+# Weights of a sample, its column `j` in these weights and its column `k` in the hyperparameters: independent samples have their own weights and hyperparameters (j = 1), coupled samples share them (k = 1)
+function prior_sample(sol, sample)
+    sol.weights isa AbstractVector && return solution_weights(sol, sample), 1, sample
+    w = solution_weights(sol, nothing)
     ns = size(w.W, 2)
-    # independent samples: weights and hyperparameters of the sample; coupled samples: column of the weights
-    u = persample ? sol.u[:, sample:sample] : reshape(sol.u, :, ns)
-    j = persample || ns == 1 ? 1 : something(sample, 0)
-    persample || ns > 1 || sample === nothing || throw(ArgumentError("the solution has a single set of components, omit `sample`"))
+    ns > 1 || sample === nothing || throw(ArgumentError("the solution has a single set of components, omit `sample`"))
+    j = ns == 1 ? 1 : something(sample, 0)
     j in 1:ns || throw(ArgumentError("the solution has $ns samples: choose one with `sample = j`, 1 ≤ j ≤ $ns"))
-    τn = persample ? sol.hyper.τn[sample] : sol.hyper.τn
-    laws = [group_law(t, sol.hyper, g, persample ? sample : 1) for (g, t) in enumerate(w.reg.terms)]
-    return PriorAnalysis(apply(w.reg.L, u)[:, j], 1 ./ sqrt.(τn .* w.D[:, j]), w.reg.rows, first.(laws), last.(laws), !(w.reg.L isa IdentitySmoothing))
+    return w, j, 1
+end
+
+# Precisions τn Dᵢ of the equivalent Gaussian prior of the components of L u (one τn per sample if they are independent)
+prior_weights(sol, w, j, k) = sol.hyper.τn[k] .* w.D[:, j]
+
+"""
+    prior_precision(sol; sample = nothing)
+
+Precision (inverse covariance) `τn Lᴴ D L` of the equivalent Gaussian prior of the unknown at the solution, `D` being the weights of the last iteration ([`SolverWeights`](@ref)). It is the contribution of the prior to the posterior precision `τn (Hᴴ H + Lᴴ D L)`, with the conventions of all the formulations and priors, for real and complex data.
+
+The precision is returned rather than the covariance, which does not exist if `L` is not invertible (e.g. a derivative): the prior is then improper. The weights depend on the solution: this Gaussian law is the local equivalent of the prior, not a law with the covariance of the prior of the formulation. A sparse prior gives a very small variance to the components close to zero.
+
+**Inputs**
+- `sol` - `InverseSolution`: solution of any algorithm except [`Gibbs`](@ref)
+- `sample` - `Nothing` or `Integer`: sample (column of `u`), required if there are several ones; omitted for an assembled problem (operator along the samples), whose precision is that of `vec(u)`
+
+**Outputs**
+- `Q` - `Diagonal` (`L = I`) or `Hermitian` sparse matrix: prior precision
+
+**Example**
+```julia
+sol = solve(prob, Bayesian(Lq(1.0)))
+Q = prior_precision(sol)
+P = inv(Matrix(Q))      # prior covariance, if L is invertible
+```
+"""
+function prior_precision(sol::InverseSolution; sample = nothing)
+    w, j, k = prior_sample(sol, sample)
+    return weighted_precision(w.reg.L, prior_weights(sol, w, j, k))
+end
+
+weighted_precision(::IdentitySmoothing, d) = Diagonal(d)
+function weighted_precision(S::MatrixSmoothing, d)
+    all(isfinite, d) || throw(ArgumentError("infinite weights at the last iteration: the term of a group vanishes (`L u = 0`) and its regularization parameter diverges (see `sol.λ`)"))
+    return Hermitian(S.L' * Diagonal(d) * S.L)
 end
 
 group_law(t, hyper, g, j) = (NaN, NaN)
