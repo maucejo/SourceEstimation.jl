@@ -100,13 +100,8 @@ fig
 
 ```julia
 #| fig-alt-text: "Space-time maps of the force: reference, Tikhonov and l2,0.5 reconstructions."
-fig = Figure(size = (840, 280))
-maps = ["Reference" => Uref, "Tikhonov (GCV)" => last(sols[1]).u, "Multiplicative ℓ2,0.5" => last(sols[4]).u]
-for (k, (name, U)) in enumerate(maps)
-    ax = Axis(fig[1, k], title = name, xlabel = "Time (ms)", ylabel = k == 1 ? "x (m)" : "")
-    heatmap!(ax, 1e3 .* t, xu, transpose(U), colormap = :balance, colorrange = (-1, 1))
-end
-fig
+solutionplot(sols[1], sols[4]; coords = xu, samples = 1e3 .* t, reference = Uref, quantity = "u (N)", figure = (; size = (900, 300)),
+             axis = (; xlabel = "Time (ms)", ylabel = "x (m)"))
 ```
 
 ```julia

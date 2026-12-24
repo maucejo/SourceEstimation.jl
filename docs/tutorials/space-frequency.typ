@@ -111,17 +111,8 @@ fig
 
 ```julia
 #| fig-alt-text: "Reconstructed spectra at the two source locations."
-fig = Figure(size = (840, 340))
-for (k, i) in enumerate((9, 22))
-    ax = Axis(fig[1, k], title = @sprintf("Point %d (x = %.2f m)", i, xu[i]),
-              xlabel = "Frequency (Hz)", ylabel = "|u| (N)")
-    lines!(ax, freqs, abs.(Uref[i, :]), color = FG, linestyle = :dash, label = "Reference")
-    lines!(ax, freqs, abs.(tik.u[i, :]), label = "Tikhonov")
-    lines!(ax, freqs, abs.(lq.u[i, :]), label = "ℓ0.5")
-    lines!(ax, freqs, abs.(l205.u[i, :]), label = "ℓ2,0.5")
-end
-Legend(fig[2, :], current_axis(), orientation = :horizontal)
-fig
+solutionplot("Tikhonov" => tik, "ℓ0.5" => lq, "ℓ2,0.5" => l205; coords = xu, samples = freqs, points = [9, 22],
+             reference = Uref, axis = (; xlabel = "Frequency (Hz)", ylabel = "|u| (N)"))
 ```
 
 ```julia

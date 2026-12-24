@@ -5,80 +5,52 @@ one of its backends (CairoMakie, GLMakie, WGLMakie).
 module SourceEstimationMakieExt
 
 using SourceEstimation
-using SourceEstimation: IllPosedness, InverseProblem
-import SourceEstimation: picardplot, picardplot!
+using SourceEstimation: IllPosedness, InverseProblem, InverseSolution, ParameterAnalysis, FilterAnalysis, PriorAnalysis, SolverTrace, MCMCPosterior, SamplewisePosterior
+import SourceEstimation: picardplot, picardplot!, lcurveplot, lcurveplot!, criterionplot, filterplot, filterplot!,
+                         convergenceplot, chainplot, priorplot, solutionplot, solutionplot!
 using Makie
 
-# Picard plot ---------------------------------------------------------------------------------
-
-function displayed_components(ip::IllPosedness, components)
-    p = length(ip.σ)
-    n = components === :rank ? ip.numerical_rank :
-        components === :all ? p :
-        components isa Integer ? Int(components) :
-        throw(ArgumentError("components must be :rank, :all or an integer"))
-    return 1:clamp(n, 0, p)
-end
+# Common helpers --------------------------------------------------------------------------------
 
 # Values that cannot be drawn on a logarithmic scale are skipped (NaN)
-positive(x) = [v > 0 && isfinite(v) ? v : NaN for v in x]
+positive(x) = [v > 0 && isfinite(v) ? Float64(v) : NaN for v in x]
 
-function picardplot!(ax::Makie.Axis, ip::IllPosedness; components = :rank, smoothed::Bool = true,
-                     noise::Bool = true, index::Bool = true,
-                     noisecolor = :gray50, indexcolor = :gray50)
-    i = displayed_components(ip, components)
-    isempty(i) && return ax
-    σ, β = ip.σ[i], ip.β[i]
-    ratio = (smoothed ? ip.βm[i] : β) ./ σ
-    scatterlines!(ax, i, positive(σ), label = rich("σ", subscript("i")))
-    scatterlines!(ax, i, positive(β), label = rich("β", subscript("i"), " = |v", subscript("i"), superscript("H"), " y|"))
-    scatterlines!(ax, i, positive(ratio),
-                  label = rich("β", subscript("i"), " / σ", subscript("i"), smoothed ? " (smoothed)" : ""))
-    noise && hlines!(ax, [ip.noise_level], color = noisecolor, linestyle = :dash, label = "noise level η")
-    index && ip.picard_index > 0 &&
-        vlines!(ax, [ip.picard_index + 0.5], color = indexcolor, linestyle = :dot, label = "Picard index")
-    # Logarithmic scale, set once the limits are those of the (positive) data
-    if ax.yscale[] !== log10
-        reset_limits!(ax)
-        ax.yscale = log10
-    end
-    return ax
-end
+# Logarithmic scale only for positive data covering more than two decades
+wide_range(x) = (v = filter(isfinite, x); !isempty(v) && minimum(v) > 0 && maximum(v) > 100 * minimum(v))
 
-function picard_title(ip::IllPosedness)
-    slope = isnan(ip.picard_slope) ? "–" : string(round(ip.picard_slope; digits = 2))
-    status = ip.picard_satisfied ? "satisfied" : "not satisfied"
-    return "Picard condition $status: index $(ip.picard_index), slope $slope, " *
-           "condition number $(round(ip.condition_number; sigdigits = 2))"
-end
+# Colors of the active theme: i-th color of the palette, color of the text (references)
+series_color(ax, i) = (colors = ax.scene.theme.palette.color[]; colors[mod1(i, length(colors))])
+text_color(ax) = ax.scene.theme.textcolor[]
 
-# Integer ticks for the component index, about 10 of them
-function index_ticks(n)
-    step = max(1, ceil(Int, n / 10))
+# Integer ticks for an index, about `count` of them
+function index_ticks(n, count = 10)
+    step = max(1, ceil(Int, n / count))
     step = step <= 2 ? step : step <= 5 ? 5 : 10 * ceil(Int, step / 10)
     return 1:step:max(n, 1)
 end
 
-function picardplot(ip::IllPosedness; figure = (;), axis = (;), legend::Bool = true, components = :rank, kwargs...)
-    n = length(displayed_components(ip, components))
-    fig = Figure(; size = (800, 380), figure...)
-    ax = Axis(fig[1, 1]; xlabel = "Index i", xticks = index_ticks(n), title = picard_title(ip), axis...)
-    picardplot!(ax, ip; components, kwargs...)
-    legend && Legend(fig[2, 1], ax, orientation = :horizontal, framevisible = false)
-    return fig
+function short(x)
+    r = round(x; sigdigits = 3)
+    return isinteger(r) && abs(r) < 1e6 ? string(Int(r)) : sprint(print, r; context = :compact => true)
 end
 
-function picardplot(prob::InverseProblem; R = nothing, window::Integer = 5, τ::Real = 2,
-                    sample = nothing, kwargs...)
-    ip = ill_posedness(prob; R, window, τ)
-    if ip isa AbstractVector
-        sample === nothing &&
-            throw(ArgumentError("one analysis per sample (block-diagonal problem): choose one with `sample = j`, 1 ≤ j ≤ $(length(ip))"))
-        ip = ip[sample]
-    end
-    return picardplot(ip; kwargs...)
+# Logarithmic scale with one tick per decade for the wide ranges, linear scale otherwise
+scale(x) = wide_range(x) ? (; yscale = log10, yticks = decades(filter(isfinite, x))) : (; yscale = identity)
+function decades(x)
+    lo, hi = floor(Int, log10(minimum(x))), ceil(Int, log10(maximum(x)))
+    return LogTicks(lo:cld(hi - lo, 5):hi)
 end
+# Always logarithmic (stopping criterion)
+log_scale(x) = (v = filter(>(0), x); wide_range(v) ? scale(v) : (; yscale = isempty(v) ? identity : log10))
 
-picardplot(H::AbstractMatrix, y::AbstractVector; kwargs...) = picardplot(InverseProblem(H, y); kwargs...)
+# Panels on a grid of at most `ncols` columns
+panel(k, ncols) = (fld1(k, ncols), mod1(k, ncols))
+
+include("picard.jl")
+include("parameter.jl")
+include("convergence.jl")
+include("chains.jl")
+include("prior.jl")
+include("solution.jl")
 
 end

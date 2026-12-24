@@ -1866,7 +1866,7 @@ version = "1.2.3"
 deps = ["LinearAlgebra", "Random", "SparseArrays", "SpecialFunctions", "Statistics"]
 path = ".."
 uuid = "0a55c760-1160-4ed6-b9f1-b545e474d1f0"
-version = "0.4.0"
+version = "0.5.0"
 weakdeps = ["Makie", "StructuralVibration"]
 
     [deps.SourceEstimation.extensions]

@@ -1,7 +1,7 @@
 # SourceEstimation.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://maucejo.github.io/SourceEstimation.jl/)
-[![Generic badge](https://img.shields.io/badge/Version-0.4.0-cornflowerblue.svg)]()
+[![Generic badge](https://img.shields.io/badge/Version-0.5.0-cornflowerblue.svg)]()
 [![MIT License](https://img.shields.io/badge/License-MIT-forestgreen)](LICENSE)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
@@ -83,6 +83,16 @@ The package provides the following features:
 - Posterior samples
 - Credible intervals
 
+### Visualization
+
+With [Makie](https://docs.makie.org) (`using CairoMakie`):
+
+- Solutions, real or complex, along space, time or frequency, in 1D, 2D or 3D, with credible bands (`solutionplot`)
+- Choice of the regularization parameter (`lcurveplot`, `criterionplot`)
+- Convergence of the algorithms and of the Markov chains (`convergenceplot`, `chainplot`)
+- Prior distribution at the solution (`priorplot`)
+- Ill-posedness and filtering of the data (`picardplot`, `filterplot`)
+
 ## Quick start
 
 ```julia
@@ -112,6 +122,12 @@ lo, up = credible_interval(sol; level = 0.95)
 sol.u     # reconstructed field
 sol.λ     # regularization parameter(s)
 sol.hyper # other estimated quantities (τn, τs, q for the Bayesian formulation)
+
+# Visualization
+using CairoMakie
+sol = solve(prob, Multiplicative(Lq(1.0)); trace = true)
+solutionplot(sol; coords = x)
+convergenceplot(sol)
 ```
 
 ## License

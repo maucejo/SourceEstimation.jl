@@ -9,7 +9,7 @@
 
 #title()
 
-This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.4.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
+This page documents the public API of SourceEstimation.jl. It is generated from the docstrings of the exported symbols (version 0.5.0). Everything boils down to one verb, #link(<api-solve>)[`solve`], applied to a problem, a regularization formulation and, optionally, an algorithm:
 
 ```julia
 #| eval: false
@@ -71,14 +71,33 @@ Internal functions are not part of the public API and may change without notice.
   [#link(<api-ScaleMixture>)[`ScaleMixture`]], [type], [Algorithms], [Exact draw of `u` in the #link(<api-Gibbs>)[`Gibbs`] sampler, by data augmentation.],
   [#link(<api-solve>)[`solve`]], [function], [Resolution], [Solve the inverse problem `prob` with the given regularization `formulation`.],
   [#link(<api-InverseSolution>)[`InverseSolution`]], [type], [Resolution], [Result of #link(<api-solve>)[`solve`].],
+  [#link(<api-SolverWeights>)[`SolverWeights`]], [type], [Resolution], [Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]).],
+  [#link(<api-SolverTrace>)[`SolverTrace`]], [type], [Resolution], [Quantities recorded at each iteration of an algorithm when `solve` is called with `trace = true` (field `trace` of the #link(<api-InverseSolution>)[`InverseSolution`]).],
   [#link(<api-posterior_std>)[`posterior_std`]], [function], [Uncertainty quantification], [Posterior standard deviation of each entry of the solution: square root of the diagonal of the posterior covariance `Τ⁻¹`, obtained from its diagonal blocks (block solves, see #link(<api-posterior_covariance>)[`posterior_covariance`]) — `Τ⁻¹` is never formed.],
   [#link(<api-posterior_covariance>)[`posterior_covariance`]], [function], [Uncertainty quantification], [Posterior covariance `Τ⁻¹` of the solution, computed from the factorization of the precision.],
   [#link(<api-posterior_samples>)[`posterior_samples`]], [function], [Uncertainty quantification], [For the full Bayesian inference (#link(<api-Gibbs>)[`Gibbs`]), the samples are the draws of the Markov chain (after burn-in): all of them by default, or `nsamples` evenly spaced draws.],
   [#link(<api-credible_interval>)[`credible_interval`]], [function], [Uncertainty quantification], [Bayesian credible interval of each entry of the solution, estimated by sampling the posterior (#link(<api-posterior_samples>)[`posterior_samples`]): empirical quantiles `(1 - level)/2` and `(1 + level)/2` of the samples, entry by entry.],
   [#link(<api-ill_posedness>)[`ill_posedness`]], [function], [Ill-posedness], [Indicators of the ill-posedness of the linear inverse problem `y = H u + n`, computed from the singular value decomposition `H = Σᵢ σᵢ vᵢ wᵢᴴ` and the Fourier coefficients of the data `βᵢ = |vᵢᴴ y|`, whose least-squares solution reads `u_LS = Σᵢ (vᵢᴴ y / σᵢ) wᵢ`.],
   [#link(<api-IllPosedness>)[`IllPosedness`]], [type], [Ill-posedness], [Result of #link(<api-ill_posedness>)[`ill_posedness`] for one linear system `y = H u + n` (the whitened one when the noise covariance is given).],
+  [#link(<api-solutionplot>)[`solutionplot`]], [function], [Visualization], [Display one or several solutions.],
+  [#link(<api-solutionplot-bang>)[`solutionplot!`]], [function], [Visualization], [Draw solutions (see #link(<api-solutionplot>)[`solutionplot`]) in an existing Makie `Axis` (`Axis3` for points of the space): a single component, a single point, and a single solution for a map or a cloud of points.],
+  [#link(<api-lcurveplot>)[`lcurveplot`]], [function], [Visualization], [L-curve of an inverse problem: solution norm `‖W^{1/2} L u‖²` against the residual `‖y - Hu‖²` for all the values of the regularization parameter, on logarithmic scales, with one marker per parameter choice rule and a circle on the solution given.],
+  [#link(<api-lcurveplot-bang>)[`lcurveplot!`]], [function], [Visualization], [Draw the L-curve (see #link(<api-lcurveplot>)[`lcurveplot`]) in an existing Makie `Axis`; its scales are set to `log10`.],
+  [#link(<api-criterionplot>)[`criterionplot`]], [function], [Visualization], [Criterion of the parameter choice rules as a function of `λ`, one panel per rule: curve of the criterion with its natural sign (a curvature is maximized), selected parameter (dashed vertical line), level to be reached for `Discrepancy` and `SCurve` (dashed horizontal line) and parameter of the solution given (dotted vertical line).],
+  [#link(<api-filterplot>)[`filterplot`]], [function], [Visualization], [Filter factors of a solution against the index of the (generalized) singular components: 1 for a component of the data kept by the regularization, 0 for a component filtered out.],
+  [#link(<api-filterplot-bang>)[`filterplot!`]], [function], [Visualization], [Draw the filter factors of a solution (see #link(<api-filterplot>)[`filterplot`]) in an existing Makie `Axis`.],
+  [#link(<api-convergenceplot>)[`convergenceplot`]], [function], [Visualization], [Convergence of an iterative algorithm: stopping criterion (relative variation of `u`) at each iteration and, if the solution was obtained with `trace = true`, residual, regularization terms, regularization parameters and, for the Bayesian formulation, precisions `τn` (when it is estimated) and `τs` and shape parameters `q`, one curve per group.],
+  [#link(<api-chainplot>)[`chainplot`]], [function], [Visualization], [Markov chains of the hyperparameters sampled by the #link(<api-Gibbs>)[`Gibbs`] algorithm: draws of each chain (left) and corresponding marginal densities (right), one row per hyperparameter.],
+  [#link(<api-priorplot>)[`priorplot`]], [function], [Visualization], [Prior distribution of the components `v` of `L u` at the solution, one row per group (see #link(<api-prior_analysis>)[`prior_analysis`]):],
   [#link(<api-picardplot>)[`picardplot`]], [function], [Visualization], [Picard plot of an inverse problem: singular values `σᵢ` of the (whitened) operator, Fourier coefficients of the data `βᵢ = |vᵢᴴ y|` and ratio `β̄ᵢ / σᵢ` of the smoothed coefficients to the singular values (field `βm` of the analysis), against the index `i` (integer ticks), on a logarithmic scale, with the noise level `η` (dashed line) and the Picard index (dotted line).],
   [#link(<api-picardplot-bang>)[`picardplot!`]], [function], [Visualization], [Draw the Picard plot of `ip` (see #link(<api-picardplot>)[`picardplot`]) in an existing Makie `Axis`; its `y` scale is set to `log10` if it is not already logarithmic.],
+  [#link(<api-parameter_analysis>)[`parameter_analysis`]], [function], [Analysis of the regularization], [Residual, solution norm and criteria of the parameter choice rules as functions of the regularization parameter `λ`, and parameters selected by the rules.],
+  [#link(<api-ParameterAnalysis>)[`ParameterAnalysis`]], [type], [Analysis of the regularization], [Result of #link(<api-parameter_analysis>)[`parameter_analysis`].],
+  [#link(<api-RuleAnalysis>)[`RuleAnalysis`]], [type], [Analysis of the regularization], [Criterion of a parameter choice rule as a function of `λ` (field `rules` of a #link(<api-ParameterAnalysis>)[`ParameterAnalysis`]).],
+  [#link(<api-filter_analysis>)[`filter_analysis`]], [function], [Analysis of the regularization], [Filter factors of a solution: part of each (generalized) singular component of the data kept by the regularization.],
+  [#link(<api-FilterAnalysis>)[`FilterAnalysis`]], [type], [Analysis of the regularization], [Result of #link(<api-filter_analysis>)[`filter_analysis`].],
+  [#link(<api-prior_analysis>)[`prior_analysis`]], [function], [Analysis of the regularization], [Prior distribution of the components `v` of `L u` at the solution: parameters of the generalized Gaussian law of each group, `p(v) ∝ exp(-φ τs |v|^q)` (`φ = 1/q` for real data, 1 for complex data), and standard deviations of the equivalent Gaussian law of each component, defined by the weights of the last iteration.],
+  [#link(<api-PriorAnalysis>)[`PriorAnalysis`]], [type], [Analysis of the regularization], [Result of #link(<api-prior_analysis>)[`prior_analysis`].],
   [#link(<api-relative_error>)[`relative_error`]], [function], [Performance indicators], [Relative error (trueness, in the sense of ISO 5725) of the reconstruction `u` with respect to the reference `uref`, in percent:],
   [#link(<api-correlation>)[`correlation`]], [function], [Performance indicators], [Correlation (cosine similarity of shape) between the reconstruction `u` and the reference `uref`, in percent:],
   [#link(<api-precision_metric>)[`precision_metric`]], [function], [Performance indicators], [Precision of the estimate, in the sense of ISO 5725 (spread of the estimate, not to be confused with the precision matrix `Τ`): root mean posterior variance of the `n` unknowns,],
@@ -1585,7 +1604,7 @@ Solving a problem and inspecting its solution.
 
 ```julia
 #| eval: false
-solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init)
+solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init, trace = false)
 ```
 
 Solve the inverse problem `prob` with the given regularization `formulation`. When the algorithm is omitted, `default_algorithm` is used.
@@ -1607,6 +1626,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
 - `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other `ParameterChoice` except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). #link(<api-Gibbs>)[`Gibbs`] starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `trace` - `Bool`: record the residual, the penalties and the parameters at each iteration (`sol.trace`, see #link(<api-SolverTrace>)[`SolverTrace`] and #link(<api-convergenceplot>)[`convergenceplot`]); not used by `Gibbs`, whose chains are in `sol.posterior`
 
 *Outputs*
 
@@ -1651,6 +1671,8 @@ Result of #link(<api-solve>)[`solve`]. See #link(<api-posterior_std>)[`posterior
 - `history` - `Vector{Float64}`: stopping criterion (relative `ℓ1` variation of `u`) at each iteration
 - `precision` - `Nothing`, `Hermitian`, `SparseMatrixCSC` or `Vector{<:Hermitian}`: posterior precision `Τ = τn (Hᴴ H + Lᴴ D L)` of `vec(u)` when `solve(...; precision = true)` — dense for a dense operator, sparse for an assembled space–frequency problem, one `nu × nu` block per sample for independent or block-diagonal samples, `nothing` otherwise
 - `posterior` - `Nothing`, `Posterior` or `SamplewisePosterior`: posterior model (factorization of the precision) used by #link(<api-posterior_std>)[`posterior_std`], #link(<api-posterior_covariance>)[`posterior_covariance`] and #link(<api-posterior_samples>)[`posterior_samples`]
+- `weights` - `Nothing`, `SolverWeights` or `Vector{<:SolverWeights}`: weights of the last iteration, one per sample for a frequency-by-frequency resolution, `nothing` for `Gibbs` (see #link(<api-SolverWeights>)[`SolverWeights`])
+- `trace` - `Nothing`, `SolverTrace` or `Vector{<:SolverTrace}`: quantities recorded at each iteration (residual, penalties, parameters) when `solve(...; trace = true)`, one trace per sample for a frequency-by-frequency resolution (see #link(<api-SolverTrace>)[`SolverTrace`] and #link(<api-convergenceplot>)[`convergenceplot`])
 
 *Example*
 
@@ -1661,6 +1683,72 @@ sol.u, sol.λ                  # reconstruction and regularization parameter
 sol.hyper.τn, sol.hyper.q     # other estimated quantities
 sol.converged, sol.iterations
 posterior_std(sol)            # uses sol.posterior
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `SolverWeights` <api-SolverWeights>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+SolverWeights
+```
+
+Weights of the last iteration of an algorithm (field `weights` of the #link(<api-InverseSolution>)[`InverseSolution`]). The solution is that of the quadratic problem `min ‖y - Hu‖²_{R⁻¹} + ‖D^{1/2} L u‖²`: in the Bayesian point of view, each component `vᵢ` of `L u` has the Gaussian prior `N(0, 1/(τn Dᵢ))`, equivalent to the prior of the formulation at the solution. See #link(<api-prior_analysis>)[`prior_analysis`], #link(<api-filter_analysis>)[`filter_analysis`] and #link(<api-parameter_analysis>)[`parameter_analysis`].
+
+*Fields*
+
+- `W` - `Matrix{Float64}`: weights, with the layout of `L u` (vectorized for an assembled problem); for an `ARD` prior, `W` contains the element-wise parameters `Λ` themselves
+- `λ` - `Vector{Float64}`: factor of each group in the last linear solve: the regularization parameter `sol.λ`, except for an `ARD` prior (1) and for the MAP estimate of real data (`2τs/(q τn)`, whereas `sol.λ = τs/τn`)
+
+The property `D` is the matrix `D = λ W`, computed at each access.
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)))
+sol.weights.W                                    # small where the source is, large elsewhere
+1 ./ sqrt.(sol.hyper.τn .* sol.weights.D)        # standard deviations of the equivalent Gaussian prior
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `SolverTrace` <api-SolverTrace>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+SolverTrace
+```
+
+Quantities recorded at each iteration of an algorithm when `solve` is called with `trace = true` (field `trace` of the #link(<api-InverseSolution>)[`InverseSolution`]). See #link(<api-convergenceplot>)[`convergenceplot`]. The weights of the last iteration are in the field `weights` of the solution (#link(<api-SolverWeights>)[`SolverWeights`]).
+
+*Fields*
+
+- `misfit` - `Vector{Float64}`: squared residual `‖y - Hu‖²_{R⁻¹}` at the end of each iteration
+- `penalty` - `Matrix{Float64}`: regularization terms `R_g(L_g u_g)` of the groups (rows) at the end of each iteration (columns); `‖L_g u_g‖²` for an `ARD` prior
+- `λ` - `Matrix{Float64}`: regularization parameter(s) used at each iteration (columns): a single row for a common parameter, one row per group otherwise; for an `ARD` prior, minimum, median and maximum of the element-wise parameters
+- `τn` - `Vector{Float64}`: noise precision (Bayesian formulation only, empty otherwise)
+- `τs` - `Matrix{Float64}`: signal precisions (Bayesian formulation only), with the same rows as `λ`
+- `q` - `Matrix{Float64}`: shape parameters of the groups (Bayesian formulation with `Lq` terms only)
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)); trace = true)
+sol.trace.λ       # adaptive regularization parameter at each iteration
+sol.trace.misfit  # squared residual
 ```
 
 ]
@@ -1925,6 +2013,431 @@ Plots, provided by the Makie extension of the package: load a Makie backend firs
 
 #el("div", class: "se-api-entry")[
 #el("div", class: "se-api-head")[
+== `solutionplot` <api-solutionplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+solutionplot(sols...; coords = nothing, samples = nothing, sample = nothing, points = nothing, component = nothing, reference = nothing, interval = nothing, nsamples = nothing, quantity = "u", figure = (;), axis = (;), legend = true, kwargs...)
+```
+
+Display one or several solutions. The nature of the unknown is given by the coordinates of its points (rows of `u`: positions, or instants of a single force) and of its samples (columns of `u`: frequencies or instants):
+
+- vector `u`, vector `coords`: curve;
+- vector `u`, `n × 2` or `n × 3` matrix `coords`: colored points of the plane or of the space;
+- matrix `u`: map points × samples; curves along the samples with `points = [i, j]` (one panel per point); curve along the points, or colored points if `coords` is a matrix, with `sample = j`.
+
+The curves of several solutions are superimposed; the maps and the clouds of points are drawn side by side with a common color range.
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `sols` - `InverseSolution`, array (e.g. `sol.weights.W`) or pairs `"name" => solution`
+- `coords` - `Nothing`, `AbstractVector` or `AbstractMatrix`: coordinates of the points (one row per point for a matrix), by default their indices
+- `samples` - `Nothing` or `AbstractVector`: frequencies or instants, by default the indices of the samples
+- `sample` - `Nothing` or `Integer`: index of the sample displayed (required for a matrix `u` with a matrix `coords`)
+- `points` - `Nothing`, `Integer` or vector of `Integer`: indices of the points whose curves along the samples are displayed
+- `component` - `Function` or tuple of functions (one row of panels each): `real`, `imag`, `abs`, `angle`, or any real function of the entries; by default `abs` for complex solutions, the values themselves for real ones
+- `reference` - `Nothing`, `InverseSolution` or array: reference solution (dashed line, or first map)
+- `interval` - `Nothing` or `Real`: credibility level of a band around the curves, e.g. `0.95`. It is computed with the quantiles of `component` applied to the posterior samples, for the solutions which have a posterior (`precision = true` or #link(<api-Gibbs>)[`Gibbs`]); not defined for `angle`
+- `nsamples` - `Nothing` or `Integer`: number of posterior samples used for the band (see #link(<api-posterior_samples>)[`posterior_samples`])
+- `quantity` - `String`: name of the unknown in the labels
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of all the `Axis` (e.g. `xlabel`)
+- `legend` - `Bool`: legend, or color bar
+- `kwargs...`: attributes of the heatmaps or of the points (`colormap`, `colorrange`, `markersize`…)
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+solutionplot("Tikhonov" => s1, "ℓ1" => s2; coords = x, reference = uref, axis = (; xlabel = "Position (m)"))
+solutionplot(sol; coords = x, component = (real, imag), interval = 0.95)          # credible band
+solutionplot(sol; coords = x, samples = freqs)                                    # map
+solutionplot(sol; samples = freqs, points = [3, 12])                              # spectra of two points
+solutionplot(sol; coords = [x y], sample = 10)                                    # field on a surface
+solutionplot(sol.weights.W; coords = x, quantity = "W", axis = (; yscale = log10))  # weights of the last iteration
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `solutionplot!` <api-solutionplot-bang>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+solutionplot!(ax, sols...; coords = nothing, samples = nothing, sample = nothing, points = nothing, component = nothing, reference = nothing, interval = nothing, nsamples = nothing, kwargs...)
+```
+
+Draw solutions (see #link(<api-solutionplot>)[`solutionplot`]) in an existing Makie `Axis` (`Axis3` for points of the space): a single component, a single point, and a single solution for a map or a cloud of points. The curves carry labels, for `axislegend(ax)` or `Legend(fig[...], ax)`.
+
+*Inputs*
+
+- `ax` - `Makie.Axis` or `Makie.Axis3`: target axis
+- the other arguments are those of #link(<api-solutionplot>)[`solutionplot`]
+
+*Outputs*
+
+- `ax` - the target axis
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+fig = Figure()
+ax = Axis(fig[1, 1], xlabel = "Position (m)", ylabel = "|u| (N)")
+solutionplot!(ax, "Tikhonov" => s1, "ℓ1" => s2; coords = x, component = abs)
+axislegend(ax)
+fig
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `lcurveplot` <api-lcurveplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+lcurveplot(pa::ParameterAnalysis; solution = true, figure = (;), axis = (;), legend = true)
+lcurveplot(prob[, sol]; rules, prior, R, sample, npoints, λrange, kwargs...)
+```
+
+L-curve of an inverse problem: solution norm `‖W^{1/2} L u‖²` against the residual `‖y - Hu‖²` for all the values of the regularization parameter, on logarithmic scales, with one marker per parameter choice rule and a circle on the solution given. The rules without solution are listed in the subtitle. See #link(<api-parameter_analysis>)[`parameter_analysis`] for the computation, and for the meaning of the curve with and without solution.
+
+A rule placing its marker on the vertical part of the curve under-regularizes (the residual no longer decreases, the solution norm explodes), on the horizontal part it over-regularizes.
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `pa` - #link(<api-ParameterAnalysis>)[`ParameterAnalysis`]: result of #link(<api-parameter_analysis>)[`parameter_analysis`]
+- `prob`, `sol` - `InverseProblem` and, possibly, `InverseSolution`: problem to analyze, with the keywords `rules`, `prior`, `R`, `sample`, `npoints` and `λrange` of #link(<api-parameter_analysis>)[`parameter_analysis`]
+- `solution` - `Bool`: circle on the solution of the analysis
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of the `Axis`
+- `legend` - `Bool`: legend with the selected parameters
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+lcurveplot(prob; rules = (LCurve(), GCV(), Discrepancy()), R = σ² * I)     # Tikhonov regularization
+sol = solve(prob, Additive(Lq(1.0); λ = GCV()))
+lcurveplot(prob, sol)                                                      # weighted problem of the last iteration
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `lcurveplot!` <api-lcurveplot-bang>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+lcurveplot!(ax, pa::ParameterAnalysis; solution = true)
+lcurveplot!(ax, prob[, sol]; rules, prior, R, sample, npoints, λrange, solution = true)
+```
+
+Draw the L-curve (see #link(<api-lcurveplot>)[`lcurveplot`]) in an existing Makie `Axis`; its scales are set to `log10`. The curve and the markers carry labels, for `axislegend(ax)` or `Legend(fig[...], ax)`.
+
+*Inputs*
+
+- `ax` - `Makie.Axis`: target axis
+- `pa`, or `prob` and `sol`, `solution` - see #link(<api-lcurveplot>)[`lcurveplot`]
+
+*Outputs*
+
+- `ax` - `Makie.Axis`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+fig = Figure()
+lcurveplot!(Axis(fig[1, 1]), prob; rules = GCV())
+fig
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `criterionplot` <api-criterionplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+criterionplot(pa::ParameterAnalysis; figure = (;), axis = (;), legend = true)
+criterionplot(prob[, sol]; rules, prior, R, sample, npoints, λrange, kwargs...)
+```
+
+Criterion of the parameter choice rules as a function of `λ`, one panel per rule: curve of the criterion with its natural sign (a curvature is maximized), selected parameter (dashed vertical line), level to be reached for `Discrepancy` and `SCurve` (dashed horizontal line) and parameter of the solution given (dotted vertical line). The subtitle gives the selected parameter, tells that it is a bound of the search interval of #link(<api-solve>)[`solve`] (the optimum may lie outside), or that the rule has no solution. The vertical scale is logarithmic for the positive criteria covering more than two decades.
+
+The shape of the curve tells how reliable the choice is: a sharp optimum determines `λ`, a flat one leaves it undetermined over several decades, and a monotone criterion has no solution. See #link(<api-parameter_analysis>)[`parameter_analysis`].
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `pa` - #link(<api-ParameterAnalysis>)[`ParameterAnalysis`], or `prob` and `sol` with the keywords of #link(<api-parameter_analysis>)[`parameter_analysis`] (see #link(<api-lcurveplot>)[`lcurveplot`])
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of all the `Axis`
+- `legend` - `Bool`: legend below the panels
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+criterionplot(prob; rules = (GCV(), LCurve(), UPRE(), Discrepancy()), R = σ² * I)
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `filterplot` <api-filterplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+filterplot(fa::FilterAnalysis; effective = true, label = "Filter factors", color = nothing, figure = (;), axis = (;), legend = true)
+filterplot(prob, sol; R = nothing, sample = nothing, kwargs...)
+```
+
+Filter factors of a solution against the index of the (generalized) singular components: 1 for a component of the data kept by the regularization, 0 for a component filtered out. The dotted line is their sum, the effective number of parameters of the solution. See #link(<api-filter_analysis>)[`filter_analysis`].
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `fa` - #link(<api-FilterAnalysis>)[`FilterAnalysis`]: result of #link(<api-filter_analysis>)[`filter_analysis`]
+- `prob`, `sol` - `InverseProblem` and `InverseSolution`, with the keywords `R` and `sample` of #link(<api-filter_analysis>)[`filter_analysis`]
+- `effective` - `Bool`: draw the effective number of parameters
+- `label` - `String`: label of the curve
+- `color`: color of the curve, by default the next one of the palette
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of the `Axis`
+- `legend` - `Bool`: legend below the axis
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+sol = solve(prob, Multiplicative(Lq(1.0)))
+filterplot(prob, sol)
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `filterplot!` <api-filterplot-bang>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+filterplot!(ax, fa::FilterAnalysis; effective = true, label = "Filter factors", color = nothing)
+filterplot!(ax, prob, sol; R = nothing, sample = nothing, kwargs...)
+```
+
+Draw the filter factors of a solution (see #link(<api-filterplot>)[`filterplot`]) in an existing Makie `Axis`. Successive calls in the same axis use the successive colors of the palette, to compare solutions.
+
+*Inputs*
+
+- `ax` - `Makie.Axis`: target axis
+- `fa`, or `prob` and `sol`, `effective`, `label`, `color` - see #link(<api-filterplot>)[`filterplot`]
+
+*Outputs*
+
+- `ax` - `Makie.Axis`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+fig = Figure()
+ax = Axis(fig[1, 1], xlabel = "Component i", ylabel = "Filter factor")
+filterplot!(ax, prob, sol_tikhonov; label = "Tikhonov")
+filterplot!(ax, prob, sol_l1; label = "ℓ1")
+axislegend(ax)
+fig
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `convergenceplot` <api-convergenceplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+convergenceplot(sol; sample = nothing, groups = nothing, figure = (;), axis = (;), legend = true)
+```
+
+Convergence of an iterative algorithm: stopping criterion (relative variation of `u`) at each iteration and, if the solution was obtained with `trace = true`, residual, regularization terms, regularization parameters and, for the Bayesian formulation, precisions `τn` (when it is estimated) and `τs` and shape parameters `q`, one curve per group. The element-wise parameters of an `ARD` prior are represented by their minimum, median and maximum, and so are the parameters of more than 5 groups, unless `groups` selects some of them. See #link(<api-SolverTrace>)[`SolverTrace`].
+
+For a problem solved frequency by frequency, the stopping criteria of all the samples are displayed, or all the panels for the one selected by `sample`.
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `sol` - `InverseSolution`: solution of an iterative algorithm (see #link(<api-chainplot>)[`chainplot`] for the #link(<api-Gibbs>)[`Gibbs`] sampler)
+- `sample` - `Nothing` or `Integer`: sample of a problem solved frequency by frequency
+- `groups` - `Nothing`, `Integer` or vector of `Integer`: groups displayed (one curve each); without effect on the element-wise parameters of an `ARD` prior
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of all the `Axis`
+- `legend` - `Bool`: legend of the groups below the panels
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+sol = solve(prob, Bayesian(Lq(1.0)); trace = true)
+convergenceplot(sol)
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `chainplot` <api-chainplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+chainplot(sol; sample = nothing, parameters = (:τn, :τs, :q), groups = nothing, figure = (;), axis = (;), legend = true)
+```
+
+Markov chains of the hyperparameters sampled by the #link(<api-Gibbs>)[`Gibbs`] algorithm: draws of each chain (left) and corresponding marginal densities (right), one row per hyperparameter. The titles give the convergence diagnostics, rank-normalized split R̂ (`R-hat`) and bulk effective sample size (`ESS`), those of `sol.hyper`. The fixed hyperparameters are not displayed, and the precisions `τs` are in decimal logarithm for an `ARD` prior, or when their draws cover more than three decades.
+
+Well-mixed chains are superimposed and have the same density (R̂ \< 1.01); separated chains, or chains drifting slowly, have not reached the posterior distribution.
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `sol` - `InverseSolution`: solution obtained with #link(<api-Gibbs>)[`Gibbs`]
+- `sample` - `Nothing` or `Integer`: sample of a problem solved frequency by frequency (required in this case)
+- `parameters` - `Symbol` or tuple of `Symbol`: hyperparameters displayed, among `:τn`, `:τs` and `:q`
+- `groups` - `Nothing`, `Integer` or vector of `Integer`: groups displayed, by default all of them up to 4 groups, and the 4 ones of largest R̂ (the least converged) beyond. For an `ARD` prior: components of `L u`, by default the 3 ones of smallest precision (the most active). A note above the panels tells when a part of the groups or components is displayed
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of the `Axis` of the chains
+- `legend` - `Bool`: legend of the chains
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+sol = solve(prob, Bayesian(Lq(1.0)), Gibbs())
+chainplot(sol)
+chainplot(sol; parameters = :q)
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `priorplot` <api-priorplot>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+priorplot(sol; sample = nothing, groups = nothing, points = nothing, quantity = "Lu", figure = (;), axis = (;), legend = true)
+priorplot(pa::PriorAnalysis; kwargs...)
+```
+
+Prior distribution of the components `v` of `L u` at the solution, one row per group (see #link(<api-prior_analysis>)[`prior_analysis`]):
+
+- left: density of the generalized Gaussian prior of the group (parameters `τs` and `q` in the title), and equivalent Gaussian densities of some components, defined by the weights of the last iteration. The dotted lines are the moduli of these components in the solution. The densities (in the complex plane for complex data) are functions of the modulus, on logarithmic scales, where a Gaussian law is a plateau that falls beyond its standard deviation;
+- right: standard deviation of the equivalent Gaussian prior of all the components, and modulus of the components.
+
+An `ARD` prior and a mixed norm `Lpq` have no density common to the components of a group: only the equivalent Gaussian laws are displayed.
+
+Requires Makie: load a backend first, e.g. `using CairoMakie`.
+
+*Inputs*
+
+- `sol` - `InverseSolution`: solution of any algorithm except #link(<api-Gibbs>)[`Gibbs`], or `pa`, result of #link(<api-prior_analysis>)[`prior_analysis`]
+- `sample` - `Nothing` or `Integer`: sample displayed, required if there are several ones
+- `groups` - `Nothing`, `Integer` or vector of `Integer`: groups displayed, by default all of them up to 4 groups, and the 4 ones containing the largest components beyond
+- `points` - `Nothing`, `Integer` or vector of `Integer`: components of `L u` whose equivalent Gaussian density is drawn, by default the largest one of each group and the median one
+- `quantity` - `String`: name of the components in the labels
+- `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of the `Axis` of the densities
+- `legend` - `Bool`: legends
+
+*Outputs*
+
+- `fig` - `Makie.Figure`
+
+*Example*
+
+```julia
+#| eval: false
+using CairoMakie
+sol = solve(prob, Bayesian(Lq(1.0)))
+priorplot(sol; quantity = "u")
+priorplot(sol; points = [9, 10, 20])
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
 == `picardplot` <api-picardplot>
 
 #el("span", class: "se-api-kind se-api-kind-function")[Function]
@@ -2005,6 +2518,223 @@ ax = Axis(fig[1, 1], yscale = log10, title = "Picard plot")
 picardplot!(ax, ill_posedness(prob; R = σ² * I))
 fig
 ```
+
+]
+
+= Analysis of the regularization
+
+Quantities displayed by `lcurveplot`, `criterionplot`, `filterplot` and `priorplot`, available without Makie.
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `parameter_analysis` <api-parameter_analysis>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+parameter_analysis(prob; rules = (LCurve(), GCV(), BayesEstimator()), prior = Lq(2.0), R = nothing, sample = nothing, npoints = 200, λrange = nothing)
+parameter_analysis(prob, sol; rules, R = nothing, sample = nothing, npoints = 200, λrange = nothing)
+```
+
+Residual, solution norm and criteria of the parameter choice rules as functions of the regularization parameter `λ`, and parameters selected by the rules. See #link(<api-lcurveplot>)[`lcurveplot`] and #link(<api-criterionplot>)[`criterionplot`].
+
+Without solution, the analysis is that of the (generalized) Tikhonov regularization `‖y - Hu‖² + λ ‖Lu‖²`, `L` being the operator of `prior`. For the other terms, the criteria depend on the weights of the iteratively reweighted algorithm: given a solution, the analysis is that of the weighted problem of the last iteration. If the solution has several parameters (one per group, `ARD` prior), `λ` is a factor common to all of them, equal to 1 for the solution.
+
+*Inputs*
+
+- `prob` - `InverseProblem`: inverse problem (dense or block-diagonal operator)
+- `sol` - `InverseSolution`: solution of the problem (except with #link(<api-Gibbs>)[`Gibbs`])
+- `rules` - `Tuple` or `Vector` of `ParameterChoice`, or a single rule (`Heuristic` and `LambdaMax` have no criterion)
+- `prior` - `RegularizationTerm`: term whose operator `L` is used without solution
+- `R` - noise covariance, the same as in #link(<api-solve>)[`solve`]; required by `Discrepancy` and `UPRE`
+- `sample` - `Nothing` or `Integer`: sample (frequency) of a block-diagonal problem — required if the solution was computed frequency by frequency; by default, a parameter common to all the samples
+- `npoints` - `Integer`: number of points of the grid
+- `λrange` - `Nothing` or `Tuple`: bounds of the grid, by default from two decades below the square of the smallest nonzero (generalized) singular value to that of the largest one, extended to one decade around the selected parameters
+
+*Outputs*
+
+- `pa` - #link(<api-ParameterAnalysis>)[`ParameterAnalysis`]
+
+*Example*
+
+```julia
+#| eval: false
+pa = parameter_analysis(prob; rules = (LCurve(), Discrepancy()), R = σ² * I)
+[(r.name, r.λ) for r in pa.rules]
+sol = solve(prob, Additive(Lq(1.0); λ = GCV()))
+pa = parameter_analysis(prob, sol; rules = GCV())     # criterion at the last iteration
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `ParameterAnalysis` <api-ParameterAnalysis>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+ParameterAnalysis
+```
+
+Result of #link(<api-parameter_analysis>)[`parameter_analysis`].
+
+*Fields*
+
+- `λ` - `Vector{Float64}`: grid of regularization parameters, in increasing order
+- `misfit` - `Vector{Float64}`: `‖y - Hu‖²_{R⁻¹}` on the grid
+- `seminorm` - `Vector{Float64}`: `‖W^{1/2} L u‖²` on the grid
+- `rules` - `Vector{RuleAnalysis}`: criterion and selected parameter of each rule
+- `solution` - `Nothing` or `NamedTuple`: `λ`, `misfit` and `seminorm` of the solution given to the analysis
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `RuleAnalysis` <api-RuleAnalysis>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+RuleAnalysis
+```
+
+Criterion of a parameter choice rule as a function of `λ` (field `rules` of a #link(<api-ParameterAnalysis>)[`ParameterAnalysis`]).
+
+*Fields*
+
+- `rule` - `ParameterChoice`: rule
+- `name` - `String`: name of the rule and of its options
+- `quantity` - `String`: quantity represented by `values`
+- `values` - `Vector{Float64}`: criterion on the grid of the analysis
+- `target` - `Nothing` or `Float64`: level to be reached (`Discrepancy`, `SCurve`)
+- `λ` - `Float64`: selected parameter
+- `found` - `Bool`: does the rule have a solution?
+- `bound` - `Bool`: is the selected parameter a bound of the search interval of #link(<api-solve>)[`solve`], between the squares of the extreme (generalized) singular values? The optimum of the criterion may then lie outside the interval
+- `misfit`, `seminorm` - `Float64`: `‖y - Hu‖²` and `‖W^{1/2} L u‖²` for the selected parameter
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `filter_analysis` <api-filter_analysis>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+filter_analysis(prob, sol; R = nothing, sample = nothing)
+```
+
+Filter factors of a solution: part of each (generalized) singular component of the data kept by the regularization. The solution of any algorithm except #link(<api-Gibbs>)[`Gibbs`] is that of the weighted problem `min ‖y - Hu‖² + ‖D^{1/2} L u‖²`, `D` being the scaled weights of the last iteration: the filter factors are defined for all the formulations and priors. For non-quadratic terms, they depend on the solution, i.e. on the data. See #link(<api-filterplot>)[`filterplot`].
+
+*Inputs*
+
+- `prob` - `InverseProblem`: inverse problem (dense or block-diagonal operator)
+- `sol` - `InverseSolution`: solution of the problem (except with #link(<api-Gibbs>)[`Gibbs`])
+- `R` - noise covariance, the same as in #link(<api-solve>)[`solve`]
+- `sample` - `Nothing` or `Integer`: sample (frequency) of a solution computed frequency by frequency
+
+*Outputs*
+
+- `fa` - #link(<api-FilterAnalysis>)[`FilterAnalysis`]
+
+*Example*
+
+```julia
+#| eval: false
+sol = solve(prob, Multiplicative(Lq(1.0)))
+filter_analysis(prob, sol).effective     # effective number of parameters
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `FilterAnalysis` <api-FilterAnalysis>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+FilterAnalysis
+```
+
+Result of #link(<api-filter_analysis>)[`filter_analysis`].
+
+*Fields*
+
+- `γ` - `Vector{Float64}`: generalized singular values of `(H, D^{1/2} L)`, in decreasing order
+- `factors` - `Vector{Float64}`: filter factors `fᵢ = γᵢ² / (γᵢ² + 1)`, between 0 (component filtered out) and 1 (component kept)
+- `nfree` - `Int`: number of components left unregularized (null space of `L`, filter factor 1)
+- `effective` - `Float64`: effective number of parameters `nfree + Σᵢ fᵢ`, the trace of the influence matrix `y ↦ H u`
+- `ndata`, `nunknowns` - `Int`: numbers of data and of unknowns
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `prior_analysis` <api-prior_analysis>
+
+#el("span", class: "se-api-kind se-api-kind-function")[Function]
+]
+
+```julia
+#| eval: false
+prior_analysis(sol; sample = nothing)
+```
+
+Prior distribution of the components `v` of `L u` at the solution: parameters of the generalized Gaussian law of each group, `p(v) ∝ exp(-φ τs |v|^q)` (`φ = 1/q` for real data, 1 for complex data), and standard deviations of the equivalent Gaussian law of each component, defined by the weights of the last iteration. For the additive and multiplicative formulations, the precisions are those of the equivalent Bayesian model (`sol.hyper`). See #link(<api-priorplot>)[`priorplot`].
+
+A component with a small equivalent standard deviation is strongly attracted to zero; a sparse prior gives a large one to the few components that carry the source.
+
+*Inputs*
+
+- `sol` - `InverseSolution`: solution of any algorithm except #link(<api-Gibbs>)[`Gibbs`]
+- `sample` - `Nothing` or `Integer`: sample (column of `u`), required if there are several ones
+
+*Outputs*
+
+- `pa` - #link(<api-PriorAnalysis>)[`PriorAnalysis`]
+
+*Example*
+
+```julia
+#| eval: false
+pa = prior_analysis(solve(prob, Bayesian(Lq(1.0))))
+pa.std[argmax(abs.(pa.v))]     # prior standard deviation of the largest component
+```
+
+]
+
+#el("div", class: "se-api-entry")[
+#el("div", class: "se-api-head")[
+== `PriorAnalysis` <api-PriorAnalysis>
+
+#el("span", class: "se-api-kind se-api-kind-type")[Type]
+]
+
+```julia
+#| eval: false
+PriorAnalysis
+```
+
+Result of #link(<api-prior_analysis>)[`prior_analysis`].
+
+*Fields*
+
+- `v` - `Vector`: components of `L u`
+- `std` - `Vector{Float64}`: standard deviations of the equivalent Gaussian prior of each component, `1/√(τn Dᵢ)`
+- `rows` - `Vector{Vector{Int}}`: components of each group
+- `τs`, `q` - `Vector{Float64}`: signal precision and shape of the generalized Gaussian prior of each group (`NaN` for the `ARD` prior and for the mixed norms `Lpq`, which have no density common to the components of the group)
 
 ]
 

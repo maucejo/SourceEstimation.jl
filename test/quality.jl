@@ -18,6 +18,7 @@ end
         reg = IP.Regularization(L, [collect(1:size(W, 1))], (Lq(1.0),), size(W, 1))
         st = @inferred IP.reweighting(sys, reg, Additive(Lq(1.0); λ = 0.1), U, [1e-3]; tol = 1e-4, maxiter = 3)
         @test size(st.U) == size(U)
+        @test (@inferred IP.reweighting(sys, reg, Additive(Lq(1.0); λ = 0.1), U, [1e-3]; tol = 1e-4, maxiter = 3, rec = IP.TraceRecorder())).U == st.U
         s = @inferred IP.normalization(c, Estimated())
         @test (@inferred IP.normalize_cache(c, s)) isa typeof(c)
     end

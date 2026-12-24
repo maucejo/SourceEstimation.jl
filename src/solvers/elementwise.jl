@@ -14,7 +14,7 @@ initial_weights(c::BlockCache, reg, λ::AbstractVector) = repeat(transpose(float
 initial_weights(c::BlockCache, reg, λ::Real) = fill(float(λ), reg.nout, c.ns)
 
 """
-    solve_joint(prob, f::Bayesian{<:ARDPrior}, ElementWise(); R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
+    solve_joint(prob, f::Bayesian{<:ARDPrior}, ElementWise(); R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing, trace = false)
 
 Element-wise Bayesian regularization (Relevance Vector Regression): MAP of the hierarchical model of an [`ARD`](@ref) prior, where each component of `L u` has its own Gaussian prior precision `τ_i`, alternating the updates of the precisions, of `τn` (if `Estimated()`) and of `u`.
 
@@ -32,15 +32,15 @@ Element-wise Bayesian regularization (Relevance Vector Regression): MAP of the h
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, element-wise regularization parameters `Λ = τ / τn` (layout of `L u`; MAP `½‖y - Hu‖²_R + ½ Σᵢ Λᵢ |vᵢ|²` for real data, `‖y - Hu‖²_R + Σᵢ Λᵢ |vᵢ|²` for complex data) in `sol.λ`, hyperparameters `(τn, τs)` in `sol.hyper` (`τs`: element-wise precisions), convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, ::ElementWise; R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing)
+function solve_joint(prob::InverseProblem, f::Bayesian{<:ARDPrior}, ::ElementWise; R = nothing, precision = false, tol = 1e-8, maxiter = 200, init = nothing, trace = false)
     c, reg = setup(prob, f.prior, R)
     s = normalization(c, f.τs)
     return elementwise_solve(prob, normalize_cache(c, s), c, s, reg, noise_spec(f.τn, R),
-                             posterior_request(precision), tol, maxiter, elementwise_init(starting_point(init, c), s))
+                             posterior_request(precision), tol, maxiter, elementwise_init(starting_point(init, c), s), recorder(trace))
 end
 
 # Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
-function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter, init)
+function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter, init, rec)
     τnspec = normalized_noise(τnspec0, s)
     F = field(eltype(c))
     N = ndata(c)
@@ -63,6 +63,7 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
         crit = relative_change(Unew, U)
         push!(history, crit)
         U, Unew = Unew, U
+        record!(rec, sys, reg, U, D, τn, τs)
         if crit < tol
             converged = true
             break
@@ -72,7 +73,7 @@ function elementwise_solve(prob, c, c0, s, reg, τnspec0, request, tol, maxiter,
     τn, τs, D = physical_noise(τnspec0, τn, s), physical_signal(τs, 2, s), physical_weights(D, s)
     Q, post = posterior_output(request, c0, reg.L, D, τn)
     hyper = (τn = τn, τs = τs)
-    return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post)
+    return InverseSolution(output_shape(prob, physical_unknown(U, s)), D, hyper, length(history), converged, history, Q, post, solver_weights(reg, D, 1.0), solver_trace(rec, reg, s))
 end
 
 # Starting point in normalized units: parameter of the Tikhonov solution, or field given by the user

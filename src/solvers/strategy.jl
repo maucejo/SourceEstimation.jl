@@ -54,7 +54,7 @@ dense_strategy(::SampleCoupling) = Joint()
 dense_strategy(::SmoothedSamples) = Assembled()
 
 """
-    solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init)
+    solve(prob, formulation[, algorithm]; R = nothing, precision = false, tol = 1e-8, maxiter, init, trace = false)
 
 Solve the inverse problem `prob` with the given regularization `formulation`. When the algorithm is omitted, [`default_algorithm`](@ref) is used.
 
@@ -75,6 +75,7 @@ Single-frequency and space–time problems are always solved as a whole.
 - `tol` - `Real`: tolerance on the relative `ℓ1` variation of `u`
 - `maxiter` - `Integer`: maximum number of iterations (100 by default, 200 for the element-wise algorithm of an `ARD` prior); a warning is displayed when the algorithm stops before convergence
 - `init` - `Real`, `ParameterChoice`, `Formulation`, `InverseSolution` or `AbstractVector`: starting point of the algorithm, whose accepted values depend on the algorithm. `IR`, `MAP` and the element-wise algorithm start from a Tikhonov solution or from a solution already computed: `init` is the regularization parameter of the former, or the rule selecting it (`Heuristic()`, `LambdaMax()`, `LCurve()`, or any other [`ParameterChoice`](@ref) except `SCurve`; `Discrepancy()` and `UPRE()` require `R`); by default, the parameter choice of the formulation for `Additive` (`LCurve()` if several values of `λ` are given, `Heuristic()` for `SCurve`), `Heuristic()` for `Multiplicative`, `LCurve()` for `Bayesian` (`Heuristic()` for a sparse operator) and `LambdaMax()` for `Bayesian(ARD())`; or an `InverseSolution`, of which only `u` is used (not used by `Additive` with quadratic terms only, solved directly). [`Gibbs`](@ref) starts from a solution: `init` is an `InverseSolution`, of which `u` and `hyper.τn` are used (frequency-by-frequency solution if the sampler runs frequency by frequency), a `Formulation` solved first on `prob`, or a vector of them (one per chain); by default, the MAP of the formulation with the shapes fixed at the values of the prior. An `InverseSolution` may come from another formulation, or from another problem with the same unknowns (same size and unit of `u`). The starting point influences the result of the non-convex problems (`q < 1`, multiplicative and Bayesian formulations): compare several ones in case of doubt; the components close to zero in a sparse starting point tend to remain so
+- `trace` - `Bool`: record the residual, the penalties and the parameters at each iteration (`sol.trace`, see [`SolverTrace`](@ref) and [`convergenceplot`](@ref)); not used by `Gibbs`, whose chains are in `sol.posterior`
 
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), hyperparameters, convergence information and, if requested, posterior precision. For a frequency-by-frequency resolution, the quantities of each frequency are stacked as columns (`λ`: vector of length `nf`, or `G × nf` / `nu × nf` matrix; `hyper.τn`, `hyper.τs`, `hyper.q` likewise), `hyper` also contains the `iterations`, `converged` and `history` of each frequency, `iterations`/`converged`/`history` refer to the slowest frequency / all frequencies, and `precision` is a vector of `nu × nu` matrices
@@ -101,7 +102,7 @@ function solve(prob::InverseProblem, f::Formulation, alg::Algorithm; kwargs...)
     R = get(kwargs, :R, nothing)
     check_rule(f, R)
     check_init_rule(get(kwargs, :init, nothing), R)
-    sol = solve_strategy(s, prob, f, alg; resolve_init(alg, s, prob, values(kwargs))...)
+    sol = solve_strategy(s, prob, f, alg; check_trace(alg, resolve_init(alg, s, prob, values(kwargs)))...)
     return warn_convergence(warn_rule(sol, f), f, alg)
 end
 
@@ -148,6 +149,13 @@ check_init_rule(inits::AbstractVector, R) = foreach(init -> check_init_rule(init
 check_request(::Algorithm, precision) = nothing
 check_request(::Gibbs, precision) =
     precision === true && @warn "`precision = true` is not used by the Gibbs sampler (`sol.precision` is `nothing`): the posterior is given by the chains (`sol.posterior`, `posterior_covariance`, `posterior_std`, `credible_interval`)."
+
+# Keyword `trace`: not used by the Gibbs sampler
+check_trace(::Algorithm, kw::NamedTuple) = kw
+function check_trace(::Gibbs, kw::NamedTuple)
+    get(kw, :trace, false) === true && @warn "`trace = true` is not used by the Gibbs sampler (`sol.trace` is `nothing`): the draws of the chains are in `sol.posterior` (see `chainplot`)."
+    return Base.structdiff(kw, NamedTuple{(:trace,)})
+end
 
 # Keyword `init`: a solution given to the IR, MAP and element-wise algorithms is checked and replaced by its field `u` (`nu × ns` matrix), the only quantity they use. The Gibbs sampler also uses its noise precision (`gibbs_start`, solvers/gibbs.jl).
 resolve_init(alg, s, prob, kw::NamedTuple) =
@@ -206,6 +214,10 @@ stack_samples(x::AbstractVector{<:AbstractVecOrMat}) = reduce(hcat, x)
 stack_samples(x) = x
 
 # Precisions and posterior models of the samples (nothing if not requested)
+gather_weights(::Nothing, sols) = nothing
+gather_weights(::SolverWeights, sols) = [s.weights for s in sols]
+gather_traces(::Nothing, sols) = nothing
+gather_traces(::SolverTrace, sols) = [s.trace for s in sols]
 gather_posteriors(::Nothing, sols) = (nothing, nothing)
 gather_posteriors(::Posterior, sols) =
     ([s.precision for s in sols], SamplewisePosterior([s.posterior for s in sols]))
@@ -243,7 +255,7 @@ function solve_strategy(::PerSample, prob, f, alg; R = nothing, kwargs...)
     slowest = argmax([s.iterations for s in sols])
     Q, post = gather_posteriors(sols[1].posterior, sols)
     return InverseSolution(u, λ, hyper, sols[slowest].iterations, all(s.converged for s in sols),
-                           sols[slowest].history, Q, post)
+                           sols[slowest].history, Q, post, gather_weights(sols[1].weights, sols), gather_traces(sols[1].trace, sols))
 end
 
 # Assembled resolution (operator along the samples) -------------------------------------------
@@ -290,5 +302,5 @@ function solve_strategy(::Assembled, prob, f, alg; R = nothing, precision = fals
                       R = vectorized_noise(noise),
                       precision = posterior_request(precision, nu), kwargs...)
     return InverseSolution(reshape(sol.u, nu, ns), sol.λ, sol.hyper, sol.iterations,
-                           sol.converged, sol.history, sol.precision, sol.posterior)
+                           sol.converged, sol.history, sol.precision, sol.posterior, sol.weights, sol.trace)
 end

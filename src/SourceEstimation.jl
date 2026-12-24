@@ -22,7 +22,8 @@ sol.u                                               # reconstructed field
 * Algorithms:       [`IR`](@ref), [`MAP`](@ref), [`Gibbs`](@ref) (full Bayesian inference)
 * Result:           [`InverseSolution`](@ref)
 * Ill-posedness:    [`ill_posedness`](@ref) (discrete Picard condition, conditioning)
-* Visualization:    [`picardplot`](@ref) (Makie extension: load a Makie backend first)
+* Analysis:         [`parameter_analysis`](@ref) (choice of the parameter), [`filter_analysis`](@ref) (filter factors)
+* Visualization:    [`picardplot`](@ref), [`lcurveplot`](@ref), [`criterionplot`](@ref), [`filterplot`](@ref), [`convergenceplot`](@ref), [`chainplot`](@ref), [`solutionplot`](@ref) (Makie extension: load a Makie backend first)
 * Performance:      [`relative_error`](@ref), [`correlation`](@ref), [`precision_metric`](@ref), [`accuracy_metric`](@ref), [`performance_ratio`](@ref)
 """
 module SourceEstimation
@@ -66,6 +67,9 @@ include("utils/weights.jl")   # IR weights (reweight!), damping ε, penalty valu
 include("utils/bayes.jl")     # real / complex Bayesian model
 include("utils/scaling.jl")   # normalized units of the Bayesian solvers
 
+include("utils/trace.jl")     # trace of the iterations
+export SolverTrace, SolverWeights
+
 include("utils/fdiff.jl")    # finite-difference smoothing operators
 export fd_weights, diff_operator, space_sample_operator, sample_rows
 
@@ -83,9 +87,16 @@ export relative_error, correlation, precision_metric, accuracy_metric, performan
 include("indicators/ill_posedness.jl") # discrete Picard condition, conditioning, SVD decay
 export ill_posedness, IllPosedness
 
+include("indicators/parameter_analysis.jl") # choice of the parameter, filter factors
+export parameter_analysis, ParameterAnalysis, RuleAnalysis, filter_analysis, FilterAnalysis
+
+include("indicators/prior.jl") # prior distribution at the solution
+export prior_analysis, PriorAnalysis
+
 # Visualization (implemented in the Makie extension, ext/SourceEstimationMakieExt.jl) -----------
 include("visualization/plots.jl")
-export picardplot, picardplot!
+export picardplot, picardplot!, lcurveplot, lcurveplot!, criterionplot, filterplot, filterplot!
+export convergenceplot, chainplot, priorplot, solutionplot, solutionplot!
 
 # Solvers -------------------------------------------------------------------------------------
 include("solvers/ir.jl") # IR algorithm: additive and multiplicative formulations

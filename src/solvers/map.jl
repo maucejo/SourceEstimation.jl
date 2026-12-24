@@ -32,7 +32,7 @@ update_noise_precision(::Estimated, F, N, r2) = noise_precision(F, N, r2)
 update_noise_precision(τ::Real, F, N, r2) = float(τ)
 
 """
-    solve_joint(prob, f::Bayesian, MAP(); R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing)
+    solve_joint(prob, f::Bayesian, MAP(); R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing, trace = false)
 
 Optimal Bayesian regularization: MAP of the hierarchical model, alternating the updates of `q_g`, `τs_g`, `τn` (those marked `Estimated()`) and of `u` (IR algorithm). The problem is solved in normalized units (see [`normalization`](@ref)): the result does not depend on the units of `y` and `H`. The posterior has several local modes: the result depends on the initial solution (`init`) and on the initial shapes given by the prior.
 
@@ -50,12 +50,12 @@ Optimal Bayesian regularization: MAP of the hierarchical model, alternating the 
 **Outputs**
 - `sol` - `InverseSolution`: MAP estimate, regularization parameters `λ_g = τs_g/τn` of the MAP in `u` — `½‖y - Hu‖²_R + Σ_g (λ_g/q_g)‖L_g u_g‖_q^q` for real data,`‖y - Hu‖²_R + Σ_g λ_g ‖L_g u_g‖_q^q` for complex data —, hyperparameters `(τn, τs, q)` in `sol.hyper`, convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing)
+function solve_joint(prob::InverseProblem, f::Bayesian, ::MAP; R = nothing, precision = false, tol = 1e-8, maxiter = 100, inner_tol = 1e-8, inner_maxiter = 100, init = nothing, trace = false)
     c, reg = setup(prob, f.prior, R)
     s = normalization(c, f.τs)
     cn = normalize_cache(c, s)                       # resolution in normalized units (`utils/scaling.jl`)
     return map_solve(prob, f, cn, c, s, reg, noise_spec(f.τn, R), posterior_request(precision),
-                     tol, maxiter, inner_tol, inner_maxiter, map_init(starting_point(init, c), cn, reg, s))
+                     tol, maxiter, inner_tol, inner_maxiter, map_init(starting_point(init, c), cn, reg, s), recorder(trace))
 end
 
 # Initial single-parameter solution, in normalized units: parameters of the Tikhonov solution and of the IR fixed point started from it. L-curve by default, heuristic value for sparse operators (no SVD available); the value given by the user is that of the original problem, whose conversion depends on the shape of each group.
@@ -96,7 +96,7 @@ function map_start(U::AbstractMatrix, f, sys, reg, τnspec, q, tol, maxiter)
 end
 
 # Function barrier (see `ir_solve`); `c`: cache of the normalized problem, `c0`: cache of the original one, `s`: scales
-function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inner_tol, inner_maxiter, init)
+function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inner_tol, inner_maxiter, init, rec)
     τnspec = normalized_noise(τnspec0, s)
     F = field(eltype(c))
     q = Float64[shape(t) for t in reg.terms]
@@ -105,6 +105,7 @@ function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inne
     sys = linear_system(c, reg.L)
     U, D, ε, τn, τs = map_start(init, f, sys, reg, τnspec, q, inner_tol, inner_maxiter)
 
+    W = zeros(real(eltype(c)), reg.nout, c.ns)
     Vbuf = smoothing_buffer(reg.L, U)
     history = sizehint!(Float64[], maxiter)
     converged = false
@@ -123,7 +124,8 @@ function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inne
                             tol = inner_tol, maxiter = inner_maxiter)
         crit = relative_change(inner.U, U)
         push!(history, crit)
-        U, D = inner.U, inner.D
+        U, W, D = inner.U, inner.W, inner.D
+        record!(rec, sys, regq, U, τs ./ τn, τn, τs, q)
         if crit < tol
             converged = true
             break
@@ -133,7 +135,7 @@ function map_solve(prob, f, c, c0, s, reg, τnspec0, request, tol, maxiter, inne
     τn, τs = physical_noise(τnspec0, τn, s), physical_signal(τs, q, s)
     Q, post = posterior_output(request, c0, reg.L, physical_weights(D, s), τn)
     hyper = (τn = τn, τs = τs, q = q)
-    return InverseSolution(output_shape(prob, physical_unknown(U, s)), τs ./ τn, hyper, length(history), converged, history, Q, post)
+    return InverseSolution(output_shape(prob, physical_unknown(U, s)), τs ./ τn, hyper, length(history), converged, history, Q, post, solver_weights(reg, W, u_step_parameters(F, τs, τn, q), q, s), solver_trace(rec, reg, s))
 end
 
 

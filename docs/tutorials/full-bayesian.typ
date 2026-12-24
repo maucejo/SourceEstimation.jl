@@ -82,26 +82,11 @@ The noise precision is recovered ($tau_n space.thin sigma^2 approx 1$) and the s
 
 = Reading the chains
 
-A chain must be checked before its draws are used. The *trace* of each hyperparameter should look like stationary noise around a constant level, without trend, and its histogram approximates its marginal posterior distribution.
+A chain must be checked before its draws are used. The *trace* of each hyperparameter should look like stationary noise around a constant level, without trend, and the distribution of its draws approximates its marginal posterior distribution. `chainplot` draws both, with the diagnostics described below:
 
 ```julia
-#| fig-alt-text: "Traces and histograms of the chains of the noise precision, of the signal precision and of the shape parameter."
-P = sol.posterior
-chains = [("τn σ²", P.τn .* σ², JULIA_COLORS.blue), ("τs", P.τs[1, :], JULIA_COLORS.red), ("q", P.q[1, :], JULIA_COLORS.green)]
-fig = Figure(size = (840, 520))
-for (i, (name, c, color)) in enumerate(chains)
-    ax = Axis(fig[i, 1], ylabel = name, xlabel = i == 3 ? "Draw" : "")
-    lines!(ax, c, color = color, linewidth = 0.6)
-    axh = Axis(fig[i, 2], xlabel = i == 3 ? "Density" : "")
-    hist!(axh, c, bins = 40, normalization = :pdf, direction = :x, color = (color, 0.6))
-    linkyaxes!(ax, axh)
-    hideydecorations!(axh, grid = false)
-    xlims!(ax, [1, length(c)])
-    i < 3 && hidexdecorations!(ax, grid = false)   # same draw axis for the three chains
-end
-colsize!(fig.layout, 2, Relative(0.25))
-colgap!(fig.layout, 1, 50)
-fig
+#| fig-alt-text: "Traces and marginal densities of the chains of the noise precision, of the signal precision and of the shape parameter."
+chainplot(sol)
 ```
 
 Three diagnostics quantify this inspection, for each sampled hyperparameter:
@@ -465,7 +450,7 @@ Below 300 Hz, no method separates the two forces. Above, the chains started from
 = Practical advice
 
 - Run the MAP first: it is much cheaper, and its hyperparameters tell what to expect from the chain.
-- Keep several chains (default `nchains = 4`, with as many Julia threads) and check `sol.converged` ($hat(R) < 1.01$), the effective sample sizes and the traces of `sol.posterior` before using the draws. A few hundred effective draws are enough for medians and 95 % intervals.
+- Keep several chains (default `nchains = 4`, with as many Julia threads) and check `sol.converged` ($hat(R) < 1.01$), the effective sample sizes and the traces of the chains (`chainplot(sol)`) before using the draws. A few hundred effective draws are enough for medians and 95 % intervals.
 - For distributed regions, fix the shapes (`q = Fixed()`) when they are known, the MAP being then sufficient for the reconstruction. Otherwise, sample them with exact draws of the sources (`Gibbs(u_step = ScaleMixture())`) and long chains (see the #link(<mixed-choice>)[comparison] on a mixed excitation).
 - Start the chains from a solution consistent with the prior (`init`, or one per chain), and lengthen `burnin` and `nsamples` when $hat(R)$ or the Geweke z-scores are large.
 - `thin` reduces the memory taken by the chains of $bold(u)$, of size `nu × ns × (nchains × nsamples)`, without improving the estimates.

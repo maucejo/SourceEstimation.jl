@@ -103,6 +103,8 @@ sol = solve(prob, Bayesian(Lq(1.)); R = σ²)   # known noise covariance
 
     - *Uncertainty* -- `posterior_std`, `posterior_covariance`, `posterior_samples`, `credible_interval`.
 
+    - *Visualization* -- solutions (`solutionplot`), choice of the parameter (`lcurveplot`, `criterionplot`), convergence (`convergenceplot`, `chainplot`), prior (`priorplot`), ill-posedness and filtering (`picardplot`, `filterplot`) with #link("https://docs.makie.org")[Makie].
+
     - *Performance indicators* -- `relative_error`, `correlation`, `precision_metric`, `accuracy_metric`, `performance_ratio`.
   ],
 )
@@ -135,13 +137,8 @@ sbr = solve(prob, Bayesian(Lq(1.0))) # q is estimated
 
 ```julia
 #| fig-alt-text: "Reconstructed force distribution along the beam: Tikhonov solution versus sparse Bayesian solution and reference."
-fig = Figure(size = (820, 300))
-ax = Axis(fig[1, 1], xlabel = "Position x (m)", ylabel = "|u| (N)")
-lines!(ax, xr, abs.(uref), color = FG, linestyle = :dash, label = "Reference")
-scatterlines!(ax, xr, abs.(tik.u), label = "Tikhonov + GCV")
-scatterlines!(ax, xr, abs.(sbr.u), label = "Bayesian, q = $(round(only(sbr.hyper.q), digits = 2))")
-axislegend(ax, position = :rt)
-fig
+solutionplot("Tikhonov + GCV" => tik, "Bayesian, q = $(round(only(sbr.hyper.q), digits = 2))" => sbr;
+             coords = xr, reference = uref, axis = (; xlabel = "Position x (m)", ylabel = "|u| (N)"))
 ```
 
 == Environment

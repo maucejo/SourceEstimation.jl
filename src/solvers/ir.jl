@@ -68,7 +68,7 @@ function relative_change(Unew, U)
 end
 
 """
-    reweighting(sys, R, formulation, U, ε; tol, maxiter)
+    reweighting(sys, R, formulation, U, ε; tol, maxiter, rec = NoTrace())
 
 Iteratively Reweighted (IR) fixed point started from `U`. The stopping criterion is the relative `ℓ1` variation of the solution between two iterations. All the buffers (weights, `L U`, iterates) are allocated once; the linear solves use the workspace of `sys`.
 
@@ -80,12 +80,13 @@ Iteratively Reweighted (IR) fixed point started from `U`. The stopping criterion
 - `ε` - `AbstractVector{<:Real}`: damping parameter of each group
 - `tol` - `Real`: tolerance of the stopping criterion
 - `maxiter` - `Integer`: maximum number of iterations
+- `rec` - `NoTrace` or `TraceRecorder`: recorder of the iterations
 
 **Outputs**
 - `st` - `NamedTuple`: `U` (solution), `λ` (regularization parameter(s)), `W` (weights), `D`
   (scaled weights `λ W` of the last linear solve), `converged`, `history`
 """
-function reweighting(sys, R::Regularization, f::Formulation, U, ε; tol, maxiter)
+function reweighting(sys, R::Regularization, f::Formulation, U, ε; tol, maxiter, rec::Recorder = NoTrace())
     maxiter >= 1 || throw(ArgumentError("maxiter must be ≥ 1"))
     c = sys.c
     T = real(eltype(c))
@@ -106,6 +107,7 @@ function reweighting(sys, R::Regularization, f::Formulation, U, ε; tol, maxiter
         crit = relative_change(Unew, U)
         push!(history, crit)
         U, Unew = Unew, U
+        record!(rec, sys, R, U, λ)
         if crit < tol
             converged = true
             break
@@ -168,7 +170,7 @@ function setup(prob::InverseProblem, prior::RegularizationTerm, R)
 end
 
 """
-    solve_joint(prob, f::Union{Additive,Multiplicative}, IR(); R = nothing, precision = false, tol = 1e-8, maxiter = 100, init)
+    solve_joint(prob, f::Union{Additive,Multiplicative}, IR(); R = nothing, precision = false, tol = 1e-8, maxiter = 100, init, trace = false)
 
 IR resolution of the additive and multiplicative formulations, the whole problem being solved at once (see [`solve`](@ref) for the keywords).
 
@@ -180,19 +182,19 @@ IR resolution of the additive and multiplicative formulations, the whole problem
 **Outputs**
 - `sol` - `InverseSolution`: solution, regularization parameter(s), noise and signal precisions (`hyper.τn`, `hyper.τs`), convergence information and, if requested, posterior precision
 """
-function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, ::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f))
+function solve_joint(prob::InverseProblem, f::Union{Additive,Multiplicative}, ::IR; R = nothing, precision = false, tol = 1e-8, maxiter = 100, init = default_init(f), trace = false)
     c, reg = setup(prob, f.prior, R)
-    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, starting_point(init, c))
+    return ir_solve(prob, f, c, reg, noise_spec(nothing, R), posterior_request(precision), tol, maxiter, starting_point(init, c), recorder(trace))
 end
 
 # Function barrier: the types of the cache (regime of the problem) and of the smoothing operator (identity, invertible or not) depend on the values of the data, the solver is compiled for the concrete types.
-function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init)
+function ir_solve(prob, f, c, reg, τnspec, request, tol, maxiter, init, rec)
     sys = linear_system(c, reg.L)
-    st = ir_fixed_point(f, sys, reg, init; tol, maxiter)
+    st = ir_fixed_point(f, sys, reg, init; tol, maxiter, rec)
     hyper = with_rule_status(fixed_point_hyperparameters(τnspec, c, reg, st.λ, st.U), selection_status(f, c, reg, st.U, st.W))
     Q, post = posterior_output(request, c, reg.L, st.D, hyper.τn)
     return InverseSolution(output_shape(prob, st.U), st.λ, hyper,
-                           length(st.history), st.converged, st.history, Q, post)
+                           length(st.history), st.converged, st.history, Q, post, solver_weights(reg, st.W, st.λ), solver_trace(rec, reg))
 end
 
 # Rules that may have no solution: status in `hyper.rule_satisfied` (warning displayed by `solve`, solvers/strategy.jl)
@@ -223,21 +225,22 @@ function fixed_point_hyperparameters(τnspec, c, reg, λ, U)
 end
 
 # Initial solution (Tikhonov, or given by the user), then IR fixed point
-function ir_fixed_point(f::Formulation, sys, reg, init; tol, maxiter)
+function ir_fixed_point(f::Formulation, sys, reg, init; tol, maxiter, rec = NoTrace())
     U0 = initial_solution(sys, reg, init)[1]
     ε = dampings(reg, apply(reg.L, U0))
-    return reweighting(sys, reg, f, U0, ε; tol, maxiter)
+    return reweighting(sys, reg, f, U0, ε; tol, maxiter, rec)
 end
 
 # Additive regularization with quadratic terms only (Lq(2) everywhere): the IR weights are constant (W = 1), the problem is a (generalized, possibly multi-parameter) Tikhonov regularization and the initial solution is the final one — a single linear solve.
-function ir_fixed_point(f::Additive, sys, reg, init; tol, maxiter)
-    is_quadratic(reg) || return invoke(ir_fixed_point, Tuple{Formulation,Any,Any,Any}, f, sys, reg, init; tol, maxiter)
+function ir_fixed_point(f::Additive, sys, reg, init; tol, maxiter, rec = NoTrace())
+    is_quadratic(reg) || return invoke(ir_fixed_point, Tuple{Formulation,Any,Any,Any}, f, sys, reg, init; tol, maxiter, rec)
     c = sys.c
     T = real(eltype(c))
     W = ones(T, reg.nout, c.ns)
     λ = regularization_parameter(f, sys, reg, nothing, W, zeros(T, ngroups(reg)))
     D = scale_weights!(similar(W), W, λ, reg)
     U = weighted_solve!(Matrix{eltype(c)}(undef, c.nu, c.ns), sys, D)
+    record!(rec, sys, reg, U, λ)
     return (; U, λ, W, D, converged = true, history = Float64[])
 end
 

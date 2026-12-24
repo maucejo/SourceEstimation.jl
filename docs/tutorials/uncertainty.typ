@@ -82,15 +82,12 @@ sd = posterior_std(sol)
 lo, up = credible_interval(sol; level = 0.95);
 ```
 
+`solutionplot` draws the band of the interval given by its keyword `interval`, from its own posterior samples. For `component = abs`, it uses the quantiles of $|u|$, which are not the moduli of the bounds of `credible_interval`.
+
 ```julia
 #| fig-alt-text: "Real part of the reconstruction with its 95 % credible band and the reference."
-fig = Figure(size = (840, 320))
-ax = Axis(fig[1, 1], xlabel = "Position x (m)", ylabel = "Re(u) (N)")
-band!(ax, xu, real.(lo), real.(up), color = (JULIA_COLORS.purple, 0.25), label = "95 % credible interval")
-lines!(ax, xu, real.(uref), color = FG, linestyle = :dash, label = "Reference")
-scatterlines!(ax, xu, real.(sol.u), color = JULIA_COLORS.purple, label = "Posterior mean")
-axislegend(ax, position = :rt)
-fig
+solutionplot("Posterior mean" => sol; coords = xu, component = real, interval = 0.95, reference = uref,
+             axis = (; xlabel = "Position x (m)", ylabel = "Re(u) (N)"))
 ```
 
 ```julia
@@ -225,11 +222,8 @@ size(sdf), length(solf.precision)
 
 ```julia
 #| fig-alt-text: "Posterior standard deviation over space and frequency, larger near the natural frequencies."
-fig = Figure(size = (840, 300))
-ax = Axis(fig[1, 1], xlabel = "Frequency (Hz)", ylabel = "x (m)", title = "Posterior standard deviation")
-hm = heatmap!(ax, freqs, xu, transpose(sdf), colormap = :linear_kbc_5_95_c73_n256)
-Colorbar(fig[1, 2], hm, label = "σ (N)")
-fig
+solutionplot(sdf; coords = xu, samples = freqs, quantity = "σ (N)", colormap = :linear_kbc_5_95_c73_n256, figure = (; size = (840, 300)),
+             axis = (; xlabel = "Frequency (Hz)", ylabel = "x (m)", title = "Posterior standard deviation"))
 ```
 
 #calepin.elements.callout(kind: "note")[

@@ -118,14 +118,8 @@ tik = [solve(prob, Additive(Lq(2.0); λ = r)) for r in rules]
 
 ```julia
 #| fig-alt-text: "Tikhonov reconstructions with the L-curve, GCV and Bayesian estimator: the force is spread around its true position."
-fig = Figure(size = (820, 300))
-ax = Axis(fig[1, 1], xlabel = "Position x (m)", ylabel = "|u| (N)")
-scatterlines!(ax, xu, abs.(uref), color = FG, linestyle = :dash, label = "Reference")
-for (r, s) in zip(rules, tik)
-    scatterlines!(ax, xu, abs.(s.u), label = string(nameof(typeof(r))))
-end
-axislegend(ax, position = :rt)
-fig
+labels = (; xlabel = "Position x (m)", ylabel = "|u| (N)")
+solutionplot((string(nameof(typeof(r))) => s for (r, s) in zip(rules, tik))...; coords = xu, reference = uref, axis = labels)
 ```
 
 The force is correctly localized, but its amplitude is underestimated and it leaks onto the neighboring points: the $ell_2$ norm favors distributed fields.
@@ -166,14 +160,7 @@ sols = [name => solve(prob, f) for (name, f) in sparse_cases];
 
 ```julia
 #| fig-alt-text: "Sparse reconstructions: all of them recover the point force; the Bayesian and l0.5 solutions are almost exact."
-fig = Figure(size = (820, 340))
-ax = Axis(fig[1, 1], xlabel = "Position x (m)", ylabel = "|u| (N)")
-scatterlines!(ax, xu, abs.(uref), color = FG, linestyle = :dash, label = "Reference")
-for (name, s) in sols
-    scatterlines!(ax, xu, abs.(s.u), label = name)
-end
-axislegend(ax, position = :rt)
-fig
+solutionplot(sols...; coords = xu, reference = uref, axis = labels)
 ```
 
 The *multiplicative* formulation minimizes $norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u))$. Here, the regularization parameter is updated automatically at each iteration, so that nothing has to be tuned. The *Bayesian* formulation goes further and estimates the noise precision $tau_n$, the prior precision $tau_s$ and the shape parameter $q$ of the prior from the data:
@@ -208,5 +195,6 @@ The choice between formulations is mostly a matter of prior knowledge:
 
 #next-steps(
   card(icon: [🧩], title: [Group regularization], href: "groups.html", color: julia.green)[Localized and distributed sources on the same structure.],
+  card(icon: [👁️], title: [Visualization], href: "visualization.html", color: julia.purple)[Understand the choice of the parameter and the behavior of the algorithms.],
   card(icon: [📚], title: [Regularization theory], href: "../theory/regularization.html", color: julia.blue)[Additive and multiplicative formulations, parameter choice rules.],
 )

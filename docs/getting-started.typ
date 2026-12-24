@@ -95,16 +95,11 @@ Finally, the hierarchical Bayesian formulation estimates the noise level, the pr
 sol_bayes = solve(prob, Bayesian(Lq(1.0)))
 ```
 
+The solutions are compared by `solutionplot`, provided by the Makie extension of the package (load a Makie backend first, e.g. `using CairoMakie`):
+
 ```julia
 #| fig-alt-text: "Comparison of the Tikhonov, multiplicative l1 and Bayesian reconstructions with the true sparse field."
-fig = Figure(size = (820, 320))
-ax = Axis(fig[1, 1], xlabel = "Index", ylabel = "u")
-scatterlines!(ax, u_true, color = FG, linestyle = :dash, label = "True field")
-scatterlines!(ax, sol_tik.u, label = "Tikhonov (GCV)")
-scatterlines!(ax, sol_l1.u, label = "Multiplicative ℓ1")
-scatterlines!(ax, sol_bayes.u, label = "Bayesian")
-axislegend(ax, position = :rb, nbanks = 2)
-fig
+solutionplot("Tikhonov (GCV)" => sol_tik, "Multiplicative ℓ1" => sol_l1, "Bayesian" => sol_bayes; reference = u_true)
 ```
 
 #calepin.elements.callout(kind: "warning")[In the proposed example, the matrix $bold(H)$ is used to synthesize the data and to reconstruct the source field. This is called the *inverse crime* and is not recommended in practice. In real applications, the forward operator is usually a model of the physical system, which is never perfect.
@@ -120,7 +115,9 @@ That said, the inverse crime is not a problem here, as the goal is to illustrate
 - `λ` -- the final regularization parameter(s);
 - `hyper` -- the other estimated quantities (noise precision `τn`, prior precision `τs` and shape `q` for the Bayesian formulation);
 - `iterations`, `converged`, `history` -- convergence information of the iterative algorithms;
-- `precision`, `posterior` -- the posterior precision and the posterior model, when `solve(...; precision = true)`.
+- `precision`, `posterior` -- the posterior precision and the posterior model, when `solve(...; precision = true)`;
+- `weights` -- the weights of the last iteration, which define the equivalent quadratic problem;
+- `trace` -- the quantities recorded at each iteration, when `solve(...; trace = true)` (see the #link("tutorials/visualization.html")[visualization tutorial]).
 
 ```julia
 sol_bayes.hyper
