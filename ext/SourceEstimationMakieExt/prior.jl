@@ -47,7 +47,8 @@ function draw_densities!(ax, pa, g, components)
     return ax
 end
 
-function priorplot(pa::PriorAnalysis; groups = nothing, points = nothing, quantity::AbstractString = "Lu", figure = (;), axis = (;), legend::Bool = true)
+function priorplot(pa::PriorAnalysis; groups = nothing, points = nothing, quantity::Union{Nothing,AbstractString} = nothing, figure = (;), axis = (;), legend::Bool = true)
+    quantity = something(quantity, pa.smoothed ? "Lu" : "u")
     selected, note = prior_groups(pa, groups isa Integer ? (groups,) : groups)
     points = points isa Integer ? (points,) : points
     points === nothing || all(in(eachindex(pa.v)), points) || throw(ArgumentError("points = $points, but there are $(length(pa.v)) components"))

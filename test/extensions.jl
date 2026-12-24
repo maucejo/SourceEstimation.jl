@@ -171,10 +171,15 @@ end
     @test length(axes_of(priorplot(s6; groups = 2))) == 2
     @test_throws ArgumentError priorplot(s6; groups = 7)
     @test_throws ArgumentError priorplot(s6; points = 13)
+    # name of the components: u without smoothing operator, L u otherwise
+    label(prior; kwargs...) = axes_of(priorplot(solve(prob, Multiplicative(prior)); kwargs...))[1].xlabel[]
+    D = diff_operator(12, 1)
+    @test label(Lq(1.0)) == "|u|" && label(Lq(1.0; L = D)) == "|Lu|"
+    @test label(Lq(1.0; L = D); quantity = "∂u/∂x") == "|∂u/∂x|"
     # components without prior (infinite standard deviation) or set to zero: no Gaussian law
     pa = prior_analysis(solve(prob, Bayesian(ARD())))
     for (std, n) in ((zeros(12), 0), (fill(Inf, 12), 0), ([zeros(11); 1.0], 2))
-        fig = priorplot(PriorAnalysis(pa.v, std, pa.rows, pa.τs, pa.q); points = 12)
+        fig = priorplot(PriorAnalysis(pa.v, std, pa.rows, pa.τs, pa.q, pa.smoothed); points = 12)
         @test nplots(axes_of(fig)[1]) == n
     end
 end

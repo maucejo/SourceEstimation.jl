@@ -90,7 +90,7 @@ In the Bayesian point of view, each component has an equivalent Gaussian prior a
 ```julia
 #| fig-alt-text: "Left: density of the prior and equivalent Gaussian densities of the component of the force and of another one. Right: equivalent standard deviation and modulus of each component."
 bayes = solve(prob, Bayesian(Lq(1.0)); trace = true)
-priorplot(bayes; quantity = "u")
+priorplot(bayes)
 ```
 
 On these logarithmic scales, a Gaussian law is a plateau that falls beyond its standard deviation. All the components share the same prior, with a peak at zero and heavy tails, but their equivalent Gaussian laws are very different: at the position of the force, the standard deviation is about 0.6 and the law leaves the component free to reach its value (dotted line); everywhere else, it is 100 times smaller and attracts the components to zero. The curve on the right shows it for all the components. For an `ARD` prior, which has one precision per component, only the equivalent Gaussian laws are drawn. `prior_analysis` returns the values of the figure.

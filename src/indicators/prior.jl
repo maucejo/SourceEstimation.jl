@@ -14,6 +14,7 @@ Result of [`prior_analysis`](@ref).
 - `std` - `Vector{Float64}`: standard deviations of the equivalent Gaussian prior of each component, `1/√(τn Dᵢ)`
 - `rows` - `Vector{Vector{Int}}`: components of each group
 - `τs`, `q` - `Vector{Float64}`: signal precision and shape of the generalized Gaussian prior of each group (`NaN` for the `ARD` prior and for the mixed norms `Lpq`, which have no density common to the components of the group)
+- `smoothed` - `Bool`: `true` if the prior has a smoothing operator, `false` if `L = I` (`v = u`)
 """
 struct PriorAnalysis{T<:Number}
     v::Vector{T}
@@ -21,6 +22,7 @@ struct PriorAnalysis{T<:Number}
     rows::Vector{Vector{Int}}
     τs::Vector{Float64}
     q::Vector{Float64}
+    smoothed::Bool
 end
 
 """
@@ -54,7 +56,7 @@ function prior_analysis(sol::InverseSolution; sample = nothing)
     j in 1:ns || throw(ArgumentError("the solution has $ns samples: choose one with `sample = j`, 1 ≤ j ≤ $ns"))
     τn = persample ? sol.hyper.τn[sample] : sol.hyper.τn
     laws = [group_law(t, sol.hyper, g, persample ? sample : 1) for (g, t) in enumerate(w.reg.terms)]
-    return PriorAnalysis(apply(w.reg.L, u)[:, j], 1 ./ sqrt.(τn .* w.D[:, j]), w.reg.rows, first.(laws), last.(laws))
+    return PriorAnalysis(apply(w.reg.L, u)[:, j], 1 ./ sqrt.(τn .* w.D[:, j]), w.reg.rows, first.(laws), last.(laws), !(w.reg.L isa IdentitySmoothing))
 end
 
 group_law(t, hyper, g, j) = (NaN, NaN)

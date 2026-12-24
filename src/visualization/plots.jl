@@ -256,7 +256,7 @@ chainplot(sol; parameters = :q)
 function chainplot end
 
 """
-    priorplot(sol; sample = nothing, groups = nothing, points = nothing, quantity = "Lu", figure = (;), axis = (;), legend = true)
+    priorplot(sol; sample = nothing, groups = nothing, points = nothing, quantity = nothing, figure = (;), axis = (;), legend = true)
     priorplot(pa::PriorAnalysis; kwargs...)
 
 Prior distribution of the components `v` of `L u` at the solution, one row per group (see [`prior_analysis`](@ref)):
@@ -273,7 +273,7 @@ Requires Makie: load a backend first, e.g. `using CairoMakie`.
 - `sample` - `Nothing` or `Integer`: sample displayed, required if there are several ones
 - `groups` - `Nothing`, `Integer` or vector of `Integer`: groups displayed, by default all of them up to 4 groups, and the 4 ones containing the largest components beyond
 - `points` - `Nothing`, `Integer` or vector of `Integer`: components of `L u` whose equivalent Gaussian density is drawn, by default the largest one of each group and the median one
-- `quantity` - `String`: name of the components in the labels
+- `quantity` - `String`: name of the components in the labels, by default `"u"` without smoothing operator (`L = I`) and `"Lu"` otherwise
 - `figure`, `axis` - `NamedTuple`: attributes of the `Figure` and of the `Axis` of the densities
 - `legend` - `Bool`: legends
 
@@ -284,7 +284,7 @@ Requires Makie: load a backend first, e.g. `using CairoMakie`.
 ```julia
 using CairoMakie
 sol = solve(prob, Bayesian(Lq(1.0)))
-priorplot(sol; quantity = "u")
+priorplot(sol)
 priorplot(sol; points = [9, 10, 20])
 ```
 """
