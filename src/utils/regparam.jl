@@ -108,7 +108,7 @@ end
 #
 # Branches ζ = -log Φ(c T; c m), η = -log Φ(c U; c K), where Φ(x; n) = ∫ τⁿ e^(-τx) p(τ) dτ, p being the hyperprior of the precision and c = 1/2 (real data) or 1 (complex data, Eq. (78)). T = ρ/s² and U = γ₁² ξ/s² are the squared norms in normalized units, s² being the mean square of the data. The derivatives of -log Φ w.r.t. x are E(τ|x) and -V(τ|x), the mean and the variance of the precision given x.
 #
-# For an ℓq term (generalized Gaussian prior, Eq. (74)), K/2 becomes K/q and U/2 becomes R(Lu)/q. In the weighted quadratic problem, the IR weights contain the factor q/2: ξ = (q/2) R(Lu). With vanishing rates β, the MMAP is therefore the same, λ = (K/m) ρ/ξ = (2K/(qm)) ρ/R(Lu).
+# For an ℓq term (generalized Gaussian prior, Eq. (74)), c K becomes k K/q and c U becomes φ R(Lu), with k = 1, φ = 1/q (real data) or k = 2, φ = 1 (complex data). In the weighted quadratic problem, the IR weights contain the factor s q/2 (`weight_scale`): ξ = R(Lu) for real data and (q/2) R(Lu) for complex data. With vanishing rates β, the MMAP is therefore the same, λ = (K/m) ρ/ξ, i.e. (K/m) ρ/R(Lu) for real data and (2K/(qm)) ρ/R(Lu) for complex data.
 
 branch(p::GammaPrior, α, β, x, n) =
     (value = (α + n) * log(β + x), mean = (α + n) / (β + x), var = (α + n) / (β + x)^2)

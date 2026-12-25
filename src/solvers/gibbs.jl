@@ -4,7 +4,7 @@
 #   a. q_g  ~ p(q_g | u, τs_g) constrained HMC (non-standard full conditional, Eq. (19))
 #   b. τs_g ~ Gamma(a + kM_g/q_g, b + φ_g ‖L_g u_g‖_q^q) (Eq. (20), with a → 0 instead of a = 1, see `HYPER_A`)
 #   c. τn   ~ Gamma(a + ν, b + c ‖y - Hu‖²) (Eq. (21), with a → 0)
-#   d. u    ~ N(μ, (τn (Hᴴ H + Lᴴ D L))⁻¹) Gaussian approximation of the full conditional at its mode μ, computed by the IR algorithm (Eqs. (34)–(36)); D = λu W are the weights of its last linear solve, λu_g = φ_g τs_g / (c τn)
+#   d. u    ~ N(μ, (τn (Hᴴ H + Lᴴ D L))⁻¹) Gaussian approximation of the full conditional at its mode μ, computed by the IR algorithm (Eqs. (34)–(36)); D = λu W are the weights of its last linear solve, λu_g = τs_g / τn (the scale φ_g / c is included in W, see `penalty_scale`)
 #      (`ModeApproximation()`, default). With `ScaleMixture()` (not in the paper, 0 < q ≤ 2), step d is exact: latent precisions σᵢ of the Gaussian scale mixture representation of the generalized Gaussian prior (exponentially tilted stable; inverse Gaussian for q = 1), then u ~ N(μ_σ, (τn (Hᴴ H + Lᴴ D_σ L))⁻¹), c τn D_σ = σ.
 # Several chains (`Gibbs(; nchains)`, 4 by default) run in parallel from dispersed starting points; their draws are pooled, and their agreement is checked by the rank-normalized split R̂ (Vehtari et al. 2021).
 # Hyperparameters fixed in `Bayesian` are not sampled (extended and standard formulations, Section 3.5). The sampler starts from a solution of any formulation (u0, τn0) — by default the MAP of the formulation with the shapes fixed at the values of the prior (`default_start`), as in the paper; τs0 is the mode of its full conditional given u0 and the initial shapes q0 of the prior.

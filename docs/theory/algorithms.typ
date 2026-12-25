@@ -47,7 +47,7 @@ The weights are such that $partial (s R) slash partial v_(i j)^* = W_(i j) v_(i 
 $ ell_q: W_i = a space.hair max(epsilon, abs(v_i))^(q-2), $
 $ ell_(p q): W_(i j) = a space.hair max(epsilon^p, S_i)^(q slash p - 1) dot.c max(epsilon, abs(v_(i j)))^(p - 2), quad S_i = sum_j abs(v_(i j))^p. $
 
-where $a = s q slash 2$, i.e. $a = 1$ for real data and $a = q slash 2$ for complex data. The difference between the two fields is thus entirely contained in the weights: $lambda = tau_s slash tau_n$ in both cases, and the precision of the equivalent Gaussian prior of $v_i$ is $tau_n lambda W_i = tau_s W_i$.
+where $a = s q slash 2$, i.e. $a = 1$ for real data and $a = q slash 2$ for complex data. For the mixed norm, the inner exponent $p$ cancels out of this prefactor (see the #link("regularization.html#penalty-scale")[derivation]). The difference between the two fields is thus entirely contained in the weights: $lambda = tau_s slash tau_n$ in both cases, and the precision of the equivalent Gaussian prior of $v_i$ is $tau_n lambda W_i = tau_s W_i$.
 
 The damping $epsilon$ avoids divisions by zero for $q < 2$; it is set once and for all to the 5 % quantile of $abs(bold(L u)^((0)))$, per group. For quadratic terms, $bold(W) = bold(I)$: with the additive formulation, the initial solution is the final one and a single linear solve is performed.
 
