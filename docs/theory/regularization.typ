@@ -127,13 +127,13 @@ with $S_i = sum_j abs(v_(i j))^p$. For the mixed norm, $cal(R) = sum_i S_i^(q sl
 $ (partial S_i) / (partial v_(i j)^*) = p / 2 abs(v_(i j))^(p - 2) v_(i j), $
 $ (partial cal(R)) / (partial v_(i j)^*) = q / p S_i^(q slash p - 1) dot.c p / 2 abs(v_(i j))^(p - 2) v_(i j) = q / 2 S_i^(q slash p - 1) abs(v_(i j))^(p - 2) v_(i j). $
 
-The inner exponent $p$ cancels out of the prefactor: only the outer exponent $q$ remains, as for the $ell_q$ norm, which is recovered for $p = q$. Multiplying by $s$ gives the prefactor $s q slash 2$, i.e. 1 for real data and $q slash 2$ for complex data. A consequence used below is
+The inner exponent $p$ cancels out of the prefactor: only the outer exponent $q$ remains, as for the $ell_q$ norm, which is recovered for $p = q$. Multiplying by $s$ gives the prefactor $s q slash 2$, i.e. 1 for real data and $q slash 2$ for complex data. A consequence used below is:
 
 $ bold(v)^sf(H) bold(W) bold(v) = (s q) / 2 sum_i S_i^(q slash p - 1) sum_j abs(v_(i j))^p = (s q) / 2 cal(R)(bold(v)). $ <eq-weighted-norm>
 
 == Prior of a mixed norm <mixed-norm-prior>
 
-The Bayesian formulation is not available for `Lpq`: its hyperparameters are not estimated. The parameter $lambda$ can nevertheless be read as $tau_s slash tau_n$, by giving each row $bold(v)_i$ of $bold(V) = bold(L U L_c^top)$, with $n$ columns, the prior
+The Bayesian formulation is not available for `Lpq`: its hyperparameters are not estimated. The parameter $lambda$ can nevertheless be read as $tau_s slash tau_n$, by giving each row $bold(v)_i$ of $bold(V) = bold(L U L_c^top)$, with $n$ columns, the prior:
 
 $ p(bold(v)_i | tau_s) = (phi tau_s)^(k n slash q) / Z_(p,q) exp(-phi tau_s norm(bold(v)_i)_p^q), quad Z_(p,q) = integral exp(-norm(bold(x))_p^q) dif bold(x), $
 
@@ -147,7 +147,7 @@ $ hat(bold(u)) = limits("argmin")_bold(u) norm(bold(y) - bold(H space.hair u))_2
 
 The scale $s$ is that of @eq-scale, $q$ being the exponent of the norm (the outer one for a mixed norm `Lpq`). It gives $lambda$ the same meaning for real and complex data, the ratio $tau_s slash tau_n$ of the precisions of the prior and of the noise. For real data, the problem reads $1/2 norm(bold(y) - bold(H space.hair u))_2^2 + lambda / q space.hair cal(R)(bold(u))$, i.e. the usual form of the LASSO for $q = 1$. With the other usual form, $norm(bold(y) - bold(H space.hair u))_2^2 + lambda' cal(R)(bold(u))$, the parameters are related by $lambda' = s space.hair lambda$.
 
-The meaning of $lambda$ is common to real and complex data, not its value: for $q eq.not 2$, the precision $tau_s$ is not defined in the same way in the two priors ($phi = 1 slash q$ or $1$). A complex problem with an $ell_q$ norm can be written as a real one, by grouping the real and imaginary parts of each component in an $ell_(2,q)$ norm: the two solutions are the same for $lambda_"complex" = (2 slash q) lambda_"real"$.
+The meaning of $lambda$ is common to real and complex data, not its value: for $q eq.not 2$, the precision $tau_s$ is not defined in the same way in the two priors ($phi = 1 slash q$ or $1$). A complex problem with an $ell_q$ norm can be written as a real one, by grouping the real and imaginary parts of each component in an $ell_(2,q)$ norm: the two solutions are the same for $lambda_"complex" = (2 slash q) space.thin lambda_"real"$.
 
 The parameter $lambda$ sets the balance between the data and the prior, since a small value favors the data (noisy, under-regularized solution), while a large one promotes the prior (over-smoothed or over-sparse solution). It has no universal value, since it depends on the noise level, on the scaling of $bold(H)$ and on the regularization term. It is either fixed by the user or selected by one of the #link(<parameter-choice>)[parameter choice rules] at each iteration of the #link("algorithms.html")[IR algorithm]. With groups, $s space.hair cal(R)$ becomes $sum_g s_g cal(R)_g$ and this parameter is common to all the groups.
 
@@ -259,7 +259,7 @@ The corner is located by one of four *criteria* (option `criterion`), the primes
   [`MaximumAngularSpeed()`], [maximum of $J_3 = (zeta' eta'' - zeta'' eta') slash (zeta'^2 + eta'^2)$], [parameter the least sensitive to the relative weight of the branches],
 )
 
-With the default options, $J_1 prop m log rho + K log xi$: this is Regińska's criterion with $mu = K slash m$, and $lambda = K rho slash (m xi)$. The three other criteria involve derivatives and fluctuate more with $lambda$. For non-quadratic terms, the curve is that of the weighted problem of each iteration; with Jeffreys hyperprior, the result is that of the generalized Gaussian prior. Since $xi = (s q slash 2) cal(R)(bold(L u))$ (@eq-weighted-norm), $lambda = K rho slash (m space.hair cal(R)(bold(L u)))$ for real data and $lambda = 2 K rho slash (q space.hair m space.hair cal(R)(bold(L u)))$ for complex data, up to the damping of the weights.
+With the default options, $J_1 prop m log rho + K log xi$: this is Regińska's criterion with $mu = K slash m$, and $lambda = K rho slash (m xi)$. The three other criteria involve derivatives and fluctuate more with $lambda$. For non-quadratic terms, the curve is that of the weighted problem of each iteration; with Jeffreys hyperprior, the result is that of the generalized Gaussian prior. Since $xi = (s q slash 2) space.thin cal(R)(bold(L u))$ (see @eq-weighted-norm), $lambda = K rho slash (m space.hair cal(R)(bold(L u)))$ for real data and $lambda = 2 K rho slash (q space.hair m space.hair cal(R)(bold(L u)))$ for complex data, up to the damping of the weights.
 
 === Initialization rules
 
@@ -273,13 +273,13 @@ Two rules are only used to *initialize* the iterative algorithms, including thos
 
 The multiplicative regularization removes the choice of the regularization parameter by multiplying the data fidelity and the regularization term @Aucejo2017 @Aucejo2018a:
 
-$ hat(bold(u)) = limits("argmin")_bold(u) J(bold(u)) = norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u)). $ <eq-omr>
+$ hat(bold(u)) = limits("argmin")_bold(u) space J(bold(u)) = limits("argmin")_bold(u) space norm(bold(y) - bold(H space.hair u))_2^2 dot cal(R)(bold(u)). $ <eq-omr>
 
-Let $rho = norm(bold(y) - bold(H space.hair u))_2^2$. The first-order optimality condition is $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data). The product rule gives
+Let $rho = norm(bold(y) - bold(H space.hair u))_2^2$. The first-order optimality condition is $nabla_(bold(u)^*) J = bold(0)$ (gradient with respect to $bold(u)^*$: Wirtinger gradient for complex data, half the ordinary gradient for real data). The product rule gives:
 
 $ nabla_(bold(u)^*) J = cal(R) space.hair nabla_(bold(u)^*) rho + rho space.hair nabla_(bold(u)^*) cal(R), quad nabla_(bold(u)^*) rho = -bold(H)^sf(H) (bold(y) - bold(H space.hair u)). $
 
-By definition of the #link(<penalty-scale>)[weights], $nabla_(bold(u)^*) (s cal(R)) = bold(L)^sf(H) bold(W L u)$, i.e. $nabla_(bold(u)^*) cal(R) = bold(L)^sf(H) bold(W L u) slash s$. Dividing the condition by $cal(R) > 0$ gives
+By definition of the #link(<penalty-scale>)[weights], $nabla_(bold(u)^*) (s cal(R)) = bold(L)^sf(H) bold(W L u)$, i.e. $nabla_(bold(u)^*) cal(R) = bold(L)^sf(H) bold(W L u) slash s$. Dividing the condition by $cal(R) > 0$ gives:
 
 $ (bold(H)^sf(H) bold(H) + alpha space.hair bold(L)^sf(H) bold(W L)) bold(u) = bold(H)^sf(H) bold(y), quad alpha = (norm(bold(y) - bold(H space.hair u))_2^2) / (s space.hair cal(R)(bold(u))). $ <eq-alpha>
 
